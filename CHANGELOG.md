@@ -6,24 +6,14 @@ All notable changes to Brain are listed here. The format follows
 
 ## [Unreleased]
 
-### Added
-- The dashboard's footer shows Brain's version, with links to the source code and the issues.
-
-### Changed
-- A task or schedule for a project that was never created is rejected (404) instead of running
-  as a `local` project. Projects are GitHub repositories only.
-- Brain no longer starts again by itself after `docker compose ... stop` when Docker restarts
-  (the compose file's `restart` is now `unless-stopped`).
-- The server starts and stops its task queue, schedules and deployments in a FastAPI `lifespan`
-  handler, which replaces the deprecated `on_event` handlers.
-
 ## [0.1.0] - 2026-11-28
 
 The first public release.
 
 ### Added
 - A web dashboard: submit a requirement in plain language and follow each agent step in the task
-  list, with the tokens each task used and a **Details** view for blocked and failed tasks.
+  list, with the tokens each task used and a **Details** view for blocked and failed tasks. Its
+  footer shows Brain's version, with links to the source code and the issues.
 - A **Retry** button next to each failed task, which puts it back into the queue.
 - Three agents linked by handoffs: the assistant records the requirement, the architect plans it,
   and the developer builds, runs, verifies and commits each planned task. The server allows only
