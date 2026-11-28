@@ -1,0 +1,38 @@
+# The project name, whatever the folder is called: the container is brain-server-1. No fixed
+# container_name, which would clash with any other container of that name on this machine.
+# COMPOSE_PROJECT_NAME overrides it, to run a second copy.
+name: brain
+
+# Bind-mount sources are resolved by the Docker daemon on the host, so they use the project's
+# host path: HOST_PROJECT_DIR (set by the devcontainer), or the current directory on the host.
+services:
+# fastapi server
+  server:
+    build: &brain_build
+      context: ./server
+      dockerfile: Dockerfile.dev
+    ports:
+      # Localhost only: Brain has no login (see server/main.py).
+      - "127.0.0.1:8080:8000"
+    volumes:
+      - ${HOST_PROJECT_DIR:-${PWD}}/server:/app
+      # The host's Docker daemon. The server starts the agents' sandboxes and the projects'
+      # containers next to this one; agents never get it (server/agents/isolation/sandbox.py).
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Same path inside and outside, so bind mounts in the projects' compose files work.
+      - ${HOST_PROJECT_DIR:-${PWD}}/workspace:${HOST_PROJECT_DIR:-${PWD}}/workspace
+      # .env, for the settings page (server/env_settings.py). Outside /app, and never mounted
+      # in the agents' sandboxes or projects.
+      - ${HOST_PROJECT_DIR:-${PWD}}/.env:/config/.env
+    env_file:
+      - ./.env
+    environment:
+      - PYTHONUNBUFFERED=1
+      # The time zone for timestamps and schedules (server/time_settings.py), and the container's
+      # clock: ./start.sh detects this machine's zone.
+      - BRAIN_TIMEZONE=${BRAIN_TIMEZONE:-UTC}
+      - TZ=${BRAIN_TIMEZONE:-UTC}
+      - WORK_ROOT=${HOST_PROJECT_DIR:-${PWD}}/workspace
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: always

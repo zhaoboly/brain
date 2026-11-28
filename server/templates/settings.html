@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brain settings</title>
+<link rel="stylesheet" href="/static/dashboard.css">
+<link rel="stylesheet" href="/static/settings.css">
+</head>
+<body>
+<main>
+  <header>
+    <a href="/dashboard" class="back-link">← Dashboard</a>
+  </header>
+
+  <section>
+    <h2>Settings</h2>
+    <p class="hint">
+      <strong>Only one API key is required: OpenAI or Anthropic.</strong> With both, the agents use OpenAI.
+      The GitHub username and token are required too.
+    </p>
+    <form id="settings-form" novalidate>
+      <div id="settings-list"><p>Loading…</p></div>
+      <div class="actions">
+        <button type="submit" id="save-settings">Save</button>
+        <span id="settings-message" role="status" aria-live="polite"></span>
+      </div>
+    </form>
+  </section>
+</main>
+
+<script type="module" src="/static/settings.js"></script>
+</body>
+</html>

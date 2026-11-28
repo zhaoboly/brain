@@ -1,0 +1,15 @@
+fastapi==0.141.1
+uvicorn[standard]==0.53.0
+langchain==1.4.3
+langchain-openai==1.6.7
+langchain-core==1.6.6
+langchain-community==0.4.2
+langgraph==1.2.11
+
+langchain-anthropic==1.7.5
+deepagents==0.7.21
+
+python-dotenv==1.2.4
+croniter==6.2.4
+httpx==0.28.1
+websockets==16.1.1

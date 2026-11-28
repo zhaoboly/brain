@@ -1,0 +1,191 @@
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+import shlex
+import subprocess
+import time
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from deepagents import create_deep_agent
+from deepagents.backends import CompositeBackend, FilesystemBackend
+from dotenv import load_dotenv
+from langchain_core.callbacks import get_usage_metadata_callback
+from agents.runner.models import agent_model_name, create_model
+from agents.storage.cost_manager import CostManager
+from agents.tasks.task_context import TaskContext
+from agents.storage.artifact_paths import user_artifacts_dir
+from agents.runner.handoff import AgentName, Decision, handoff_rules
+from agents.github.git_mirror import mirror_path
+from agents.harness.tools.project_tools import ProjectTarget, project_tools
+from agents.isolation.sandbox import Sandbox
+from agents.runner.prompt_texts import ARTIFACT_PATH_INSTRUCTIONS, prompt_architect, prompt_developer, STEP_PROMPT, prompt_assistant, rules_coding
+
+if TYPE_CHECKING:
+    # Only for type hints: deployment_manager imports this module.
+    from agents.deployments.deployment_manager import DeploymentManager
+
+# .env lives in the project root. In Docker its values come from docker-compose's env_file
+# instead (the root is outside the container), so this only matters when running outside Docker.
+load_dotenv(Path(__file__).resolve().parents[3] / ".env")
+
+
+# Every relative work_dir is inside WORK_ROOT, wherever the server is started.
+# In Docker, WORK_ROOT is set to the same path as on the host (see docker-compose.dev.yml).
+WORK_ROOT = Path(os.getenv("WORK_ROOT", Path(__file__).resolve().parents[3] / "workspace"))
+
+
+logger = logging.getLogger(__name__)
+
+# The longest part of an agent's last message that the log shows.
+LOGGED_MESSAGE_LENGTH = 2000
+
+
+class AgentRunner:
+    """Runs one agent step: the agent's prompt, its sandbox and tools, one model run, its cost,
+    and the handoff it returns. TaskManager calls it once for each task."""
+
+    # Set by connect_deployments when the server starts; without them agents get no compose_* tools.
+    deployments: DeploymentManager | None = None
+    event_loop: asyncio.AbstractEventLoop | None = None
+
+    def __init__(self) -> None:
+        # agents/: the harness folder is next to runner/.
+        self.script_dir = Path(__file__).resolve().parents[1]
+        self.configure_github_credentials()
+
+    def connect_deployments(self, deployments: DeploymentManager, event_loop: asyncio.AbstractEventLoop) -> None:
+        """Let agents run their projects through the server's DeploymentManager (the compose_* tools)."""
+        self.deployments = deployments
+        self.event_loop = event_loop
+
+    def configure_github_credentials(self) -> None:
+        """Let the server's git commands to github.com authenticate (agents/github/git_mirror.py).
+
+        This is the server's own git config: agents' commands run in the sandbox, which has
+        neither this config nor the token. The settings page calls this again after a change."""
+        username = os.getenv("GITHUB_USERNAME")
+        token = os.getenv("GITHUB_TOKEN")
+        if not username or not token:
+            # Exit code 5: there was no helper to remove.
+            subprocess.run(
+                ["git", "config", "--global", "--unset-all", "credential.https://github.com.helper"],
+                check=False,
+            )
+            return
+        helper = f"!f() {{ printf 'username=%s\\npassword=%s\\n' {shlex.quote(username)} {shlex.quote(token)}; }}; f"
+        subprocess.run(
+            ["git", "config", "--global", "credential.https://github.com.helper", helper],
+            check=True,
+        )
+
+    def run(
+        self,
+        agentName: AgentName,
+        work_dir: str,
+        model_name: str,
+        system_prompt,
+        user_prompt,
+        *,
+        user_id: str,
+        github_url: str | None = None,
+    ) -> Decision:
+        """Run the agent in work_dir. Returns its handoff decision."""
+        # Each invocation has its own user; AgentRunner is shared by worker threads.
+        cost_manager = CostManager(user_id, work_root=WORK_ROOT)
+        # A local variable, not self.work_path: several threads may share this object.
+        work_path = (WORK_ROOT / work_dir).resolve()
+        work_path.mkdir(parents=True, exist_ok=True)
+        state_path = user_artifacts_dir(WORK_ROOT, user_id) / "projects" / work_path.name
+        state_path.mkdir(parents=True, exist_ok=True)
+        system_prompt = (
+            (ARTIFACT_PATH_INSTRUCTIONS + system_prompt)
+            .replace("{work_path}", str(work_path))
+            .replace("{artifact_path}", str(state_path))
+            .replace("{artifact_shell_dir}", shlex.quote(str(state_path)))
+        )
+
+        # The GitHub mirror is the only way the sandbox reaches GitHub (agents/github/git_mirror.py).
+        git_mirror = mirror_path(WORK_ROOT, user_id, work_path.name) if github_url else None
+        system_prompt = system_prompt.replace("{git_mirror}", str(git_mirror or ""))
+
+        # The agent's shell commands run in a sandbox container (agents/isolation/sandbox.py).
+        with Sandbox(user_id, work_path, state_path, git_mirror) as sandbox:
+            target = ProjectTarget(
+                user_id=user_id, project_id=work_path.name, project_dir=work_path, sandbox=sandbox,
+                deployments=self.deployments, event_loop=self.event_loop,
+                github_url=github_url, git_mirror=git_mirror,
+            )
+            deep_agent = create_deep_agent(
+                model=create_model(model_name),
+                backend=CompositeBackend(
+                    default=sandbox.shell(),
+                    routes={"/artifacts/": FilesystemBackend(root_dir=state_path, virtual_mode=True)},
+                ),
+                tools=project_tools(target),
+                system_prompt=system_prompt,
+                response_format=Decision,
+            )
+            return self.invoke(deep_agent, agentName, cost_manager, user_prompt, work_path)
+
+    def invoke(self, deep_agent, agentName: AgentName, cost_manager: CostManager,
+               user_prompt: str, work_path: Path) -> Decision:
+        """Run the agent once on its task and record the cost. Returns its handoff decision."""
+        user_prompt = user_prompt + "\n" + handoff_rules(agentName)
+        logger.info("The %s agent starts in %s", agentName, work_path)
+
+        started = time.monotonic()
+        status = "failed"
+        # The callback counts the tokens of every model call in this invoke, subagents included.
+        with get_usage_metadata_callback() as usage:
+            try:
+                response = deep_agent.invoke({"messages": [{"role": "user", "content": user_prompt}]})
+                status = "completed"
+            finally:
+                cost_manager.record_cost(agentName, status, time.monotonic() - started, usage.usage_metadata)
+
+        logger.info("The %s agent finished: %s", agentName,
+                    response["messages"][-1].text[:LOGGED_MESSAGE_LENGTH])
+        return response["structured_response"]
+
+    def load_skill(self, name: str) -> str:
+        """The instructions of agents/harness/skills/<name>/SKILL.md, without its front matter."""
+        skill = (self.script_dir / "harness" / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
+        return skill.split("---", 2)[2].strip()
+
+    def run_architect(self, context: TaskContext, prompt: str) -> Decision:
+        return self.run(
+            "architect", context.working_dir, agent_model_name(), prompt_architect, prompt, user_id=context.user_id,
+        )
+
+    def run_developer(self, context: TaskContext, prompt: str | None = None) -> Decision:
+        system_prompt = (
+            prompt_developer
+            .replace("{commit_project_skill}", self.load_skill("commit-project"))
+            .replace("{project_url}", context.url or "")
+            .replace("{rules_coding}", rules_coding)
+        )
+        return self.run(
+            "developer",
+            context.working_dir,
+            agent_model_name(),
+            system_prompt,
+            STEP_PROMPT.format(
+                task=prompt or "Select and complete the single most important eligible task from the architect artifact at the path supplied in the system prompt, following prompt_developer's rules.",
+            ),
+            user_id=context.user_id,
+            github_url=context.url if context.type == "github" else None,
+        )
+
+    def run_assistant(self, context: TaskContext, prompt: str) -> Decision:
+        return self.run(
+            "assistant",
+            context.working_dir,
+            agent_model_name(),
+            prompt_assistant,
+            prompt,
+            user_id=context.user_id,
+        )

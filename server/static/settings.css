@@ -1,0 +1,15 @@
+/* Styles of the settings page, templates/settings.html, on top of dashboard.css. */
+.back-link { color: var(--accent); font-weight: 600; text-decoration: none; }
+.back-link:hover { text-decoration: underline; }
+header { margin-bottom: 16px; }
+.setting { padding: 14px 0; border-bottom: 1px solid var(--border); }
+.setting:first-child { padding-top: 0; }
+.setting label { margin: 0 0 2px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; }
+.setting small { margin-bottom: 8px; }
+.setting-controls { display: flex; gap: 10px; align-items: center; }
+.setting-controls input { flex: 1; min-width: 0; }
+.setting-controls input[readonly] { background: var(--bg); color: var(--muted); }
+.setting label .required { color: var(--bad); }
+.setting-controls input[aria-invalid="true"] { border-color: var(--bad); outline: 1px solid var(--bad); }
+#settings-message { color: var(--muted); }
+#settings-message.error { color: var(--bad); }

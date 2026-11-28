@@ -1,0 +1,46 @@
+{
+  "name": "AI Code Agent",
+
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+
+  "features": {
+    "ghcr.io/devcontainers/features/python:1": {
+      "version": "3.12"
+    },
+
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "22"
+    },
+
+    "ghcr.io/devcontainers/features/java:1": {
+      "version": "21",
+      "installGradle": true
+    },
+
+    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {}
+
+  },
+
+  "postCreateCommand": {
+    "workspaces-owner": "sudo chown vscode:vscode /workspaces",
+    "claude": "curl -fsSL https://claude.ai/install.sh | bash",
+    "codex": "npm install -g @openai/codex",
+    "python-deps": "if [ -f server/requirements.txt ]; then python -m pip install -r server/requirements.txt; fi"
+  },
+
+  "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+
+  // The project's path on the host. docker-compose.dev.yml uses it for bind mounts,
+  // because the host's Docker daemon cannot see /workspaces paths.
+  "remoteEnv": {
+    "HOST_PROJECT_DIR": "${localWorkspaceFolder}"
+  },
+
+  "mounts": [
+    "source=/var/run/docker.sock,target=/var/run/docker.sock,type=bind"
+  ],
+
+  "runArgs": [
+    "--init"
+  ]
+}

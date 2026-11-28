@@ -1,0 +1,77 @@
+# Runs Brain's tests on every pull request and on each push to main, so a change that breaks
+# them is seen before it is merged. Nothing here uses API keys or secrets: the tests mock the AI
+# models, GitHub and the project containers.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Only reads the code.
+permissions:
+  contents: read
+
+# A new push to the same pull request cancels its older run.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+
+      # The same Python as the server image (server/Dockerfile.dev).
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: server/requirements.txt
+
+      # For the dashboard script checks (tests/test_dashboard.py), which the server container
+      # skips because it has no Node.js.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install the dependencies
+        run: pip install -r requirements.txt
+
+      # With the image, tests/test_sandbox.py also starts real sandboxes and checks that they have
+      # no keys and no Docker, and that the firewall blocks Brain, the host and other containers.
+      - name: Build the sandbox image
+        run: docker build -t brain-sandbox agents/harness/sandbox
+
+      # WORK_ROOT is where the tests' users and projects go. On the runner the path is the same
+      # for Docker, as the sandbox's bind mounts need.
+      - name: Run the tests
+        run: |
+          mkdir -p "$RUNNER_TEMP/workspace"
+          python -m unittest discover -s tests -v
+        env:
+          WORK_ROOT: ${{ runner.temp }}/workspace
+
+  image:
+    name: Server image and compose file
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      # The image ./start.sh builds: checks the Dockerfile and that requirements.txt installs.
+      - name: Build the server image
+        run: docker build -f server/Dockerfile.dev -t brain-server server
+
+      # docker compose needs the .env file the compose file names (users copy it from .env.example).
+      - name: Check the compose file
+        run: |
+          cp .env.example .env
+          docker compose -f docker-compose.dev.yml config --quiet

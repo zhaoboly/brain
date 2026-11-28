@@ -1,0 +1,17 @@
+### Coding rules
+
+- Prefer the minimum amount of code necessary to satisfy the requirement.
+- Do not add speculative abstractions. The architectural principles say when an abstraction is justified.
+- Do not add defensive checks unless they are required by the task, existing project conventions, or a realistic failure mode.
+- Do not add unnecessary helper classes, wrappers, interfaces, factories, or utility methods: only those
+  the architectural principles justify.
+- Do not refactor unrelated code.
+- Do not add comments that merely restate what the code already says.
+- Add comments only when the reasoning, constraint, or behavior is not obvious from the code.
+- Prefer existing project patterns over introducing new patterns.
+- Do not add configuration, logging, retries, validation, or exception handling unless they are necessary for correctness or explicitly required.
+- Keep the implementation focused on the requested task.
+- If two implementations are equally correct, choose the simpler one.
+- Do not optimize for hypothetical future requirements.
+- Do not create extension points unless the current requirement needs them.
+- Preserve existing behavior outside the scope of the task.

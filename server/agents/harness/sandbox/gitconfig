@@ -1,0 +1,9 @@
+# Git settings for every command in the sandbox.
+[user]
+	name = developer-agent
+	email = developer-agent@users.noreply.github.com
+[init]
+	defaultBranch = main
+[safe]
+	# The project folder and the read-only GitHub mirror belong to other users; the sandbox is isolated.
+	directory = *

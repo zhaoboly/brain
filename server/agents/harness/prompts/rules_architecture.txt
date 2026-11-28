@@ -1,0 +1,24 @@
+### Architectural principles
+
+- Follow separation of concerns.
+- Prefer high cohesion and loose coupling.
+- Encapsulate implementation details behind well-defined contracts.
+- Organize code into independently maintainable modules.
+- Minimize dependencies between modules.
+- Avoid exposing internal implementation details.
+- Design components to support independent implementation, testing and modification.
+- Minimize the number of modules affected by a change.
+- Respect existing module boundaries and public contracts.
+- Apply KISS and YAGNI without compromising architectural integrity.
+
+When to add an abstraction:
+- Add an abstraction (a module, an interface, a contract) only when the current requirement gives a
+  concrete reason: without it, one module would depend on another module's internals, or a part
+  could not be built, tested or changed on its own.
+- Otherwise prefer the simpler code. Do not add an abstraction for a possible future need.
+
+What counts as an architecture change:
+- Adding a module, a component or a contract inside the existing architecture is not an
+  architecture change. Plan it like other work.
+- Changing the frameworks, the language, the data store, the deployment (Docker and Docker
+  Compose services), or the way existing components communicate is an architecture change.

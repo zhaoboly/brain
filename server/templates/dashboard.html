@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brain dashboard</title>
+<meta name="brain-timezone" content="{{TIMEZONE}}">
+<link rel="stylesheet" href="/static/dashboard.css">
+</head>
+<body>
+<main>
+  <header>
+    <div class="balance-box">
+      <p class="balance" id="balance-line">Current balance: <span id="balance">…</span></p>
+      <button type="button" class="secondary" id="top-up">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" fill="#f5c542" stroke="#b8860b" stroke-width="1.5"/>
+          <circle cx="12" cy="12" r="7" fill="none" stroke="#b8860b" stroke-width="1"/>
+          <text x="12" y="16" text-anchor="middle" font-size="11" font-weight="700" fill="#8a6408" font-family="system-ui, sans-serif">$</text>
+        </svg>
+        + 10,000,000
+      </button>
+    </div>
+    <div class="account">
+      <button type="button" id="account-button" aria-haspopup="menu" aria-expanded="false" aria-controls="account-menu">
+        <svg class="avatar" viewBox="0 0 28 28" aria-hidden="true">
+          <circle cx="14" cy="14" r="14" fill="#e4e7ec"/>
+          <circle cx="14" cy="11" r="5" fill="#667085"/>
+          <path d="M5 23.5c1.8-4 5.1-6 9-6s7.2 2 9 6" fill="#667085"/>
+        </svg>
+        <span id="signed-in-user"></span>
+        <svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <div id="account-menu" role="menu" hidden>
+        <button type="button" role="menuitem" id="settings">Settings</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="project-card">
+    <label for="project_id">Project</label>
+    <div class="project-controls">
+      <select id="project_id"><option value="">Loading…</option></select>
+      <button type="button" class="secondary" id="new-project">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        New Project
+      </button>
+    </div>
+  </section>
+
+  <section class="server-card">
+    <!-- Open by default; the user can collapse and expand it at any time. -->
+    <details id="server-details" open>
+      <summary id="server-summary"><h2>Project Settings</h2></summary>
+      <!-- Like a pull request title on GitHub: the text with an Edit button, which turns it into a
+           field with Save and Cancel. Enter saves, Escape cancels. -->
+      <div class="project-description-box">
+        <div id="description-view" class="description-view">
+          <p id="project-description" class="project-description"></p>
+          <button type="button" id="edit-description" class="icon-button" aria-label="Edit description"
+                  title="Edit description" hidden>
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="currentColor">
+              <path d="M11.013 1.427a1.75 1.75 0 0 1 2.474 0l1.086 1.086a1.75 1.75 0 0 1 0 2.474l-8.61 8.61c-.21.21-.47.364-.756.445l-3.251.93a.75.75 0 0 1-.927-.928l.929-3.25c.081-.286.235-.547.445-.758l8.61-8.61Zm.176 4.823L9.75 4.81l-6.286 6.287a.253.253 0 0 0-.064.108l-.558 1.953 1.953-.558a.253.253 0 0 0 .108-.064Zm1.238-3.763a.25.25 0 0 0-.354 0L10.811 3.75l1.439 1.44 1.263-1.263a.25.25 0 0 0 0-.354Z"/>
+            </svg>
+          </button>
+        </div>
+        <div id="description-edit" class="description-edit" hidden>
+          <input id="project-description-input" class="project-description-input" maxlength="160"
+                 aria-label="Project description" aria-describedby="project-description-error">
+          <button type="button" id="save-description" class="small-button">Save</button>
+          <button type="button" id="cancel-description" class="secondary small-button">Cancel</button>
+        </div>
+        <small id="project-description-error" class="project-description-error" role="alert"></small>
+      </div>
+      <div class="project-controls">
+        <button type="button" id="run-server" disabled>Run server</button>
+        <a id="open-app" target="_blank" rel="noopener noreferrer" aria-label="Open deployed webpage in a new tab" hidden>Open webpage ↗</a>
+        <!-- Always shown: every run stops after 10 minutes (deployment_manager.py). -->
+        <span id="deployment-limit" class="deployment-limit">Automatically stops after 10 minutes</span>
+        <span id="deployment-status" role="status" aria-live="polite"></span>
+      </div>
+    </details>
+  </section>
+
+  <section>
+    <form id="task-form" novalidate>
+      <label for="requirement">Requirement</label>
+      <textarea id="requirement" required placeholder="The requirement for the project"></textarea>
+
+      <div class="actions">
+        <button type="submit" id="submit">Submit Task</button>
+        <button type="submit" id="submit-schedule">Submit Schedule Task</button>
+      </div>
+      <p id="message" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+
+  <section>
+    <div class="actions" style="margin-top:0; margin-bottom:12px; justify-content:space-between">
+      <div class="view-tabs" role="tablist" aria-label="Task views">
+        <button type="button" id="tasks-view" role="tab" aria-selected="true" aria-controls="tasks-panel">Tasks</button>
+        <button type="button" id="schedules-view" role="tab" aria-selected="false" aria-controls="schedules-panel" tabindex="-1">Schedules</button>
+      </div>
+      <button type="button" class="secondary" id="refresh" aria-label="Refresh dashboard" title="Refresh dashboard">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block">
+          <path d="M20 7v5h-5"/>
+          <path d="M20 12a8 8 0 1 0-2.3 5.7M20 12l-3-4"/>
+        </svg>
+      </button>
+    </div>
+    <div id="tasks-panel" role="tabpanel" aria-labelledby="tasks-view" tabindex="0">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th class="timestamp">Start Time</th><th class="status-column">Status</th><th>Agent</th><th>Project</th><th class="tokens-column">Tokens</th></tr></thead>
+          <tbody id="tasks"><tr><td colspan="5">Loading…</td></tr></tbody>
+        </table>
+      </div>
+      <div class="load-all">
+        <button type="button" class="secondary" id="load-all" hidden>Load all</button>
+      </div>
+    </div>
+    <div id="schedules-panel" role="tabpanel" aria-labelledby="schedules-view" tabindex="0" hidden>
+      <p id="schedules-status" role="status"></p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Project</th><th>Task</th><th>Frequency</th><th>Next run</th><th>Actions</th></tr></thead>
+          <tbody id="schedules"><tr><td colspan="5">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="schedule-dialog" aria-labelledby="schedule-title">
+  <form id="schedule-form">
+    <h2 id="schedule-title">Schedule task</h2>
+    <p>Choose how often to run. All times use the server's time zone, {{TIMEZONE}}.</p>
+    <label for="frequency">Frequency</label>
+    <select id="frequency">
+      <option value="10" selected>Every 10 minutes</option>
+      <option value="15">Every 15 minutes</option>
+      <option value="30">Every 30 minutes</option>
+      <option value="hourly">Every hour</option>
+      <option value="daily">Every day</option>
+      <option value="weekly">Every week</option>
+    </select>
+    <div id="schedule-day-field" hidden>
+      <label for="schedule-day">Day</label>
+      <select id="schedule-day">
+        <option value="1">Monday</option><option value="2">Tuesday</option>
+        <option value="3">Wednesday</option><option value="4">Thursday</option>
+        <option value="5">Friday</option><option value="6">Saturday</option>
+        <option value="0">Sunday</option>
+      </select>
+    </div>
+    <div id="schedule-time-field" hidden>
+      <label for="schedule-time">Time ({{TIMEZONE}})</label>
+      <input id="schedule-time" type="time" value="09:00" required disabled>
+    </div>
+    <p id="schedule-error" role="alert" hidden></p>
+    <div class="actions">
+      <button type="button" class="secondary" id="cancel-schedule">Cancel</button>
+      <button type="submit" id="confirm-schedule">Create Schedule</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="schedule-details" aria-labelledby="schedule-details-title">
+  <form method="dialog">
+    <h2 id="schedule-details-title">Schedule details</h2>
+    <p id="schedule-details-frequency"></p>
+    <p id="schedule-details-next"></p>
+    <h3>Task instructions</h3>
+    <p id="schedule-details-requirement"></p>
+    <div class="actions"><button type="submit" class="secondary">Close</button></div>
+  </form>
+</dialog>
+
+<dialog id="task-details" aria-labelledby="task-details-title">
+  <form method="dialog">
+    <h2 id="task-details-title">Task details</h2>
+    <p id="task-details-summary"></p>
+    <div id="task-details-body"><p>Loading…</p></div>
+    <div class="actions"><button type="submit" class="secondary">Close</button></div>
+  </form>
+</dialog>
+
+<dialog id="new-project-dialog" aria-labelledby="new-project-title">
+  <form id="new-project-form">
+    <h2 id="new-project-title">New project</h2>
+    <label for="github-project-url">GitHub project URL</label>
+    <input id="github-project-url" type="url" required placeholder="https://github.com/org/repo.git">
+    <p id="new-project-error" role="alert" hidden></p>
+    <div class="actions">
+      <button type="submit" id="confirm-new-project">Create</button>
+      <button type="button" class="secondary" id="cancel-new-project">Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module" src="/static/dashboard.js"></script>
+</body>
+</html>

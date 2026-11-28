@@ -1,0 +1,29 @@
+FROM python:3.13-slim
+
+WORKDIR /app
+
+# Install zsh for interactive `docker exec -it server zsh` sessions, and curl
+# for manually poking at endpoints (e.g. curl http://localhost:8000/health)
+RUN apt-get update && apt-get install -y --no-install-recommends zsh curl git tzdata && \
+    rm -rf /var/lib/apt/lists/*
+
+# Docker CLI and Compose plugin. The agents use them with the host's Docker daemon
+# (the socket is mounted in docker-compose.dev.yml), so projects run next to this container.
+COPY --from=docker:28-cli /usr/local/bin/docker /usr/local/bin/docker
+COPY --from=docker/compose-bin:v2.39.4 /docker-compose /usr/libexec/docker/cli-plugins/docker-compose
+COPY --from=docker/buildx-bin:0.26.1 /buildx /usr/libexec/docker/cli-plugins/docker-buildx
+
+# Install dependencies
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy source code
+COPY . .
+
+# Expose the application port
+EXPOSE 8000
+
+# No auto-reload: a reload stops the running agents. After a code change, restart by hand:
+#   docker compose -f docker-compose.dev.yml restart server
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+
