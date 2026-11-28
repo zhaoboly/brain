@@ -27,7 +27,7 @@ jobs:
       run:
         working-directory: server
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # The same Python as the server image (server/Dockerfile.dev).
       - uses: actions/setup-python@v5
@@ -64,7 +64,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # The image ./start.sh builds: checks the Dockerfile and that requirements.txt installs.
       - name: Build the server image
