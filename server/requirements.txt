@@ -10,6 +10,6 @@ langchain-anthropic==1.7.5
 deepagents==0.7.21
 
 python-dotenv==1.2.4
-croniter==6.2.4
+croniter==7.0.0
 httpx==0.28.1
 websockets==16.1.1
