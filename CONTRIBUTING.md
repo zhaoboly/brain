@@ -1,6 +1,7 @@
 # Contributing to Brain
 
-Thank you for helping. Bug reports, ideas and pull requests are all welcome.
+Thank you for helping. Bug reports, ideas and pull requests are all welcome. Everyone who takes
+part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Before you start
 
@@ -90,7 +91,7 @@ observed with the old and the new prompt, because prompt changes can't be fully 
 
 Versions follow [Semantic Versioning](https://semver.org/). For a release, the maintainer moves the
 **Unreleased** entries in `CHANGELOG.md` under the new version, sets the version in
-`server/main.py`, and tags the commit `vX.Y.Z`.
+`server/version.py`, and tags the commit `vX.Y.Z`.
 
 ## License
 

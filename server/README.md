@@ -187,12 +187,12 @@ Agents see the project's files at `/` and their state at `/artifacts/`
 ## Tests
 
 The tests use mocks and temporary folders: no model calls, database or running server.
-Run them in the server container:
+Run them in the server container, from the project root:
 
 ```bash
-docker exec -w /app server python -m unittest discover -s tests -v
+docker compose -f docker-compose.dev.yml exec server python -m unittest discover -s tests -v
 # one file:
-docker exec -w /app server python -m unittest discover -s tests -p 'test_deployments.py' -v
+docker compose -f docker-compose.dev.yml exec server python -m unittest discover -s tests -p 'test_deployments.py' -v
 ```
 
 `test_dashboard.py` checks the page's script (`static/dashboard.js`) with Node.js, so it is skipped in the container;

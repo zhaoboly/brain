@@ -6,7 +6,7 @@ __pycache__
 .git
 .gitignore
 *.md
-# The agents' skills are Markdown too, and the server reads them (ralph_loop.py load_skill).
+# The agents' skills are Markdown too, and the server reads them (agents/runner/agent_runner.py's load_skill).
 !agents/harness/skills/**/SKILL.md
 .env
 .env.*

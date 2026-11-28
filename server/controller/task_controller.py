@@ -22,8 +22,7 @@ def validate_project_id(value: str) -> str:
     return value
 
 
-# New projects are GitHub repositories. A project with no stored record still runs as "local"
-# (find_project), but the dashboard no longer creates them.
+# Projects are GitHub repositories, created through the dashboard's New Project dialog.
 PROJECT_TYPES = ("github",)
 
 
@@ -34,16 +33,18 @@ def validate_project_type(value: str) -> str:
 
 
 def find_project(user_id: str, project_id: str) -> dict:
-    """The project's stored record, or local-type defaults for a project never created through the dialog."""
+    """The project's stored record. Raises 404 for a project that was never created."""
     projects = ProjectManager(user_id).list_projects()
     project = next((item for item in projects if item["project_id"] == project_id), None)
-    return project or {"project_id": project_id, "type": "local", "url": None}
+    if project is None:
+        raise HTTPException(404, f"Project '{project_id}' does not exist: create it with New Project first.")
+    return project
 
 
 class NewProjectRequest(BaseModel):
     project_id: str = Field(min_length=1)
-    type: str = "github"
-    url: str | None = None
+    type: str
+    url: str
 
     @field_validator("project_id")
     @classmethod
@@ -101,7 +102,7 @@ async def create_project(body: NewProjectRequest, user_id: str = Depends(current
     if body.type == "github":
         # Agents commit and push every completed task, so reject a repository they cannot push to.
         try:
-            await check_push_access(body.url or "")
+            await check_push_access(body.url)
         except GitHubAccessError as error:
             raise HTTPException(error.status, str(error)) from error
     projects.add_project(body.project_id, "", body.type, body.url)

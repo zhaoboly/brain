@@ -35,4 +35,4 @@ services:
       - WORK_ROOT=${HOST_PROJECT_DIR:-${PWD}}/workspace
     extra_hosts:
       - "host.docker.internal:host-gateway"
-    restart: always
+    restart: unless-stopped

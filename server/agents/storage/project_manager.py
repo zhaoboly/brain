@@ -31,7 +31,7 @@ class ProjectManager:
         with self.lock:
             return self.read_projects()["projects"]
 
-    def add_project(self, project_id: str, description: str, type: str = "local", url: str | None = None) -> None:
+    def add_project(self, project_id: str, description: str, type: str, url: str | None) -> None:
         """Add a new project, or backfill an existing one's description once its first task runs.
         A known project keeps its existing description (once set), type, and url."""
         with self.lock:

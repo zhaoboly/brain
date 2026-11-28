@@ -26,7 +26,7 @@ class TaskManagerRestartTests(unittest.IsolatedAsyncioTestCase):
         self.work_root = Path(directory.name)
         self.tasks_file = self.work_root / "admin" / "artifacts" / "tasks_artifact.json"
         self.context = TaskContext(user_id="admin", project_id="prj003",
-                                   requirement="Add a post", working_dir="admin/prj003")
+                                   requirement="Add a post", working_dir="admin/prj003", type="github")
 
     def new_manager(self):
         with patch("agents.tasks.task_manager.AgentRunner"):

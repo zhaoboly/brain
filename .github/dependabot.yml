@@ -1,0 +1,31 @@
+# Dependabot proposes updates to Brain's pinned dependencies, once a week, as pull requests that
+# the tests (.github/workflows/tests.yml) check. Security fixes come as soon as they are published.
+version: 2
+updates:
+  # server/requirements.txt (exact versions).
+  - package-ecosystem: pip
+    directory: /server
+    schedule:
+      interval: weekly
+    groups:
+      # LangChain's packages are released together and must match each other.
+      langchain:
+        patterns: ["langchain*", "langgraph*", "deepagents"]
+
+  # The actions in .github/workflows/.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+
+  # The server image's base and Docker CLI images (server/Dockerfile.dev).
+  - package-ecosystem: docker
+    directory: /server
+    schedule:
+      interval: weekly
+
+  # The sandbox image's base (server/agents/harness/sandbox/Dockerfile).
+  - package-ecosystem: docker
+    directory: /server/agents/harness/sandbox
+    schedule:
+      interval: weekly

@@ -70,7 +70,7 @@ class ArtifactPathTests(unittest.IsolatedAsyncioTestCase):
         with patch("agents.tasks.task_manager.AgentRunner"):
             manager = TaskManager(self.root)
             task = manager.submit(TaskContext(user_id="alice", project_id="prj003",
-                                               requirement="Test", working_dir="alice/prj003"))
+                                               requirement="Test", working_dir="alice/prj003", type="github"))
             target = manager.tasks_file("alice")
             legacy = self.root / "alice" / "tasks_artifact.json"
             target.rename(legacy)
@@ -91,7 +91,7 @@ class ArtifactPathTests(unittest.IsolatedAsyncioTestCase):
         manager = ScheduleManager(Mock(), self.root)
         self.addCleanup(manager.log_handler.close)
         manager.create_schedule(TaskContext(user_id="alice", project_id="prj003",
-                                            requirement="Test", working_dir="alice/prj003"))
+                                            requirement="Test", working_dir="alice/prj003", type="github"))
         directory = self.root / "alice" / "artifacts"
         self.assertTrue((directory / "schedule_artifact.json").is_file())
         self.assertTrue((directory / "schedule_artifact.lock").is_file())

@@ -6,38 +6,34 @@ All notable changes to Brain are listed here. The format follows
 
 ## [Unreleased]
 
-### Added
-- Contributor guide (`CONTRIBUTING.md`), issue forms and a pull request template.
-- A **Retry** button next to each failed task, which puts it back into the queue.
-- A security policy (`SECURITY.md`): how to report a vulnerability privately, and what is in scope.
-- GitHub Actions runs the tests on every pull request and push to `main`, builds the server image
-  and checks the compose file (`.github/workflows/tests.yml`).
-
-### Changed
-- `python-dotenv`, `httpx` and `websockets` are pinned to exact versions, like the other
-  dependencies.
-
-### Fixed
-- A short network outage no longer fails an agent step: model calls retry for about 40 seconds,
-  and a step that still can't reach the model runs once more a minute later.
-- Two projects can be deployed at the same time: one project's long build no longer refuses another
-  project's **Run server** or `compose_up` ("Another deployment is in progress"). A second start or
-  stop of the same project waits its turn (up to 10 minutes) instead of failing.
-
-## [0.1.0]
+## [0.1.0] - 2026-11-28
 
 The first public release.
 
 ### Added
 - A web dashboard: submit a requirement in plain language and follow each agent step in the task
-  list, with the tokens each task used and a **Details** view for blocked and failed tasks.
+  list, with the tokens each task used and a **Details** view for blocked and failed tasks. Its
+  footer shows Brain's version, with links to the source code and the issues.
+- A **Retry** button next to each failed task, which puts it back into the queue.
 - Three agents linked by handoffs: the assistant records the requirement, the architect plans it,
   and the developer builds, runs, verifies and commits each planned task. The server allows only
   the expected handoffs and stops a request after 60 agent steps.
+- Model calls retry for about 40 seconds, and a step that still can't reach the model runs once
+  more a minute later, so a short network outage doesn't fail a step.
 - Projects in your GitHub repositories, checked for push access when they are created, with an
   editable description.
 - Schedules: run a requirement every 10, 15 or 30 minutes, hourly, daily or weekly.
-- **Run server:** start a project's Docker Compose stack and open it, for 10 minutes.
+- **Run server:** start a project's Docker Compose stack and open it, for 10 minutes. Two projects
+  can build and run at the same time; a second start or stop of the same project waits its turn
+  (up to 10 minutes).
 - A settings page for the API keys (OpenAI or Anthropic) and the GitHub login.
 - Safety: localhost only, a sandbox with a firewall for each agent run, no keys for agents or
   projects, and a compose policy for projects.
+- A security policy (`SECURITY.md`), a contributor guide (`CONTRIBUTING.md`), a code of conduct
+  (`CODE_OF_CONDUCT.md`), issue forms and a pull request template.
+- GitHub Actions runs the tests on every pull request and push to `main`, builds the server image
+  and checks the compose file (`.github/workflows/tests.yml`). Dependabot proposes updates to the
+  pinned dependencies, the actions and the base images (`.github/dependabot.yml`).
+
+[Unreleased]: https://github.com/zhaoboly/brain/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/zhaoboly/brain/releases/tag/v0.1.0
