@@ -1,6 +1,6 @@
-# Brain
+# Brain - an Always-On Agent
 
-Brain is a self-hosted AI development team. You describe what you want in a web dashboard; a team
+Brain is a self-hosted AI development agent team. You describe what you want in a web dashboard; a team
 of AI agents plans the work, writes the code in your GitHub repository, builds and runs it in
 Docker, checks it, and commits it. You can run the result with one click, and schedule recurring
 work, such as "add a new blog post every morning".
@@ -50,7 +50,7 @@ Brain runs on macOS or Linux.
 
 **Start Brain:**
 ```
-git clone <this repository's URL> brain
+git clone https://github.com/zhaoboly/brain.git
 cd brain
 ./start.sh
 ```
