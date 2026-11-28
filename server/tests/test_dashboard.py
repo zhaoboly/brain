@@ -88,7 +88,7 @@ updateScheduleFields();
 assert.equal(elements['schedule-time'].disabled, false);
 assert.equal(elements['schedule-time-field'].hidden, false);
 elements['schedule-time'].value = '';
-for (const frequency of ['hourly', '1', '5', '10', '15', '30']) {
+for (const frequency of ['hourly', '10', '15', '30']) {
   frequencyInput.value = frequency;
   updateScheduleFields();
   assert.equal(elements['schedule-time'].disabled, true);

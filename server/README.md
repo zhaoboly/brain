@@ -52,7 +52,7 @@ A negative balance pauses the user's tasks; a top-up that makes it positive resu
 ## Scheduled tasks
 
 **Submit Schedule Task** opens a dialog: every 10, 15 or 30 minutes, hourly, daily or
-weekly (daily and weekly at a time of day, weekly on a day). It generates a five-field
+weekly (daily and weekly at a time of day, weekly on a day). It starts at daily at 09:00. It generates a five-field
 cron string and sends it to `POST /tasks/schedules` (which defaults to `*/10 * * * *`).
 Schedules created this way start with agent `assistant`, like a task submitted from the
 dashboard, so each run calls the model and costs money.

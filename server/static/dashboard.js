@@ -343,7 +343,7 @@ frequencyInput.addEventListener("change", updateScheduleFields);
 updateScheduleFields();
 
 function buildCron(frequency, time, day) {
-  if (["1", "5", "10", "15", "30"].includes(frequency)) return "*/" + frequency + " * * * *";
+  if (["10", "15", "30"].includes(frequency)) return "*/" + frequency + " * * * *";
   if (frequency === "hourly") return "0 * * * *";
   const [hour, minute] = time.split(":").map(Number);
   if (frequency === "daily") return minute + " " + hour + " * * *";

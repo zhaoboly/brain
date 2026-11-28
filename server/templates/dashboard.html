@@ -143,11 +143,12 @@
     <p>Choose how often to run. All times use the server's time zone, {{TIMEZONE}}.</p>
     <label for="frequency">Frequency</label>
     <select id="frequency">
-      <option value="10" selected>Every 10 minutes</option>
+      <option value="10">Every 10 minutes</option>
       <option value="15">Every 15 minutes</option>
       <option value="30">Every 30 minutes</option>
       <option value="hourly">Every hour</option>
-      <option value="daily">Every day</option>
+      <!-- The default: each run is a full agent chain, which costs tokens. -->
+      <option value="daily" selected>Every day</option>
       <option value="weekly">Every week</option>
     </select>
     <div id="schedule-day-field" hidden>
@@ -159,9 +160,9 @@
         <option value="0">Sunday</option>
       </select>
     </div>
-    <div id="schedule-time-field" hidden>
+    <div id="schedule-time-field">
       <label for="schedule-time">Time ({{TIMEZONE}})</label>
-      <input id="schedule-time" type="time" value="09:00" required disabled>
+      <input id="schedule-time" type="time" value="09:00" required>
     </div>
     <p id="schedule-error" role="alert" hidden></p>
     <div class="actions">
