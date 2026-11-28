@@ -10,6 +10,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 
 import env_settings
 from time_settings import TIMEZONE_NAME
+from version import REPOSITORY_URL, VERSION
 
 
 router = APIRouter(tags=["Dashboard"])
@@ -29,4 +30,7 @@ def needs_setup() -> bool:
 async def dashboard():
     if needs_setup():
         return RedirectResponse("/settings", status_code=303)
-    return DASHBOARD_PAGE.read_text(encoding="utf-8").replace("{{TIMEZONE}}", TIMEZONE_NAME)
+    page = DASHBOARD_PAGE.read_text(encoding="utf-8")
+    for name, value in {"TIMEZONE": TIMEZONE_NAME, "VERSION": VERSION, "REPOSITORY_URL": REPOSITORY_URL}.items():
+        page = page.replace("{{" + name + "}}", value)
+    return page

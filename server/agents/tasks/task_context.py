@@ -21,7 +21,7 @@ class TaskContext(BaseModel):
         description="The current root working directory."
     )
     type: str = Field(
-        default="local", description="The project's source: 'local' or 'github'."
+        description="The project's source: 'github', a GitHub repository."
     )
     url: str | None = Field(
         default=None, description="The GitHub repository URL, for a 'github' project."

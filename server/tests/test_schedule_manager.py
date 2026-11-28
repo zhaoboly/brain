@@ -31,7 +31,7 @@ class ScheduleManagerTests(unittest.TestCase):
             "timezone": "America/Toronto",
             "context": {
                 "user_id": "user-001", "project_id": "prj003", "requirement": "Review project",
-                "working_dir": "user-001/prj003",
+                "working_dir": "user-001/prj003", "type": "github",
             },
             "next_run_at": "2026-11-08T09:00:00-05:00",
             **overrides,
@@ -174,7 +174,8 @@ class ScheduleDescribeTests(unittest.TestCase):
     def schedule(self, cron):
         from agents.tasks.schedule_manager import Schedule
         from agents.tasks.task_context import TaskContext
-        context = TaskContext(user_id="u", project_id="prj003", requirement="Write a post", working_dir="u/prj003")
+        context = TaskContext(user_id="u", project_id="prj003", requirement="Write a post", working_dir="u/prj003",
+                              type="github")
         return Schedule(id="s1", name="s", cron=cron, context=context)
 
     def test_describe_says_the_frequency_in_words(self):

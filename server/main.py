@@ -3,6 +3,7 @@ from time_settings import configure_timezone
 configure_timezone()
 
 import asyncio
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Request
@@ -20,14 +21,70 @@ from controller.deployment_controller import router as deployment_router
 from controller.settings_controller import router as settings_router
 import logging
 from uvicorn.logging import AccessFormatter
+from version import VERSION
+
+
+def add_access_log_timestamp():
+    # Uvicorn's request log ("GET /tasks HTTP/1.1" 200 OK) has no time. Add it at the start of each line.
+    formatter = AccessFormatter('%(asctime)s %(levelprefix)s %(client_addr)s - "%(request_line)s" %(status_code)s')
+    for handler in logging.getLogger("uvicorn.access").handlers:
+        handler.setFormatter(formatter)
+
+
+async def start_managers(app: FastAPI):
+    app.state.taskManager = TaskManager()
+    app.state.deploymentManager = DeploymentManager()
+    # Agents run their projects through the DeploymentManager (the compose_* tools), on this event loop.
+    app.state.taskManager.agent_runner.connect_deployments(app.state.deploymentManager, asyncio.get_running_loop())
+    await prepare_sandboxes(app)
+    # Before any task starts: no project keeps running across a restart.
+    try:
+        await app.state.deploymentManager.remove_leftover_projects()
+    except (DeploymentError, ValueError) as error:
+        logging.getLogger(__name__).warning("Cannot remove leftover projects: %s", error)
+    app.state.taskManager.start()
+    app.state.scheduleManager = ScheduleManager(app.state.taskManager)
+    app.state.scheduleManager.start()
+
+
+async def prepare_sandboxes(app: FastAPI):
+    """Remove sandboxes a server stop left behind (before any task starts a new one), and build the
+    sandbox image in the background (the first agent run waits for it)."""
+    try:
+        await asyncio.to_thread(remove_leftover_sandboxes)
+    except SandboxError as error:
+        logging.getLogger(__name__).warning("Cannot remove leftover sandboxes: %s", error)
+
+    async def build():
+        try:
+            await asyncio.to_thread(build_image)
+        except SandboxError as error:
+            logging.getLogger(__name__).error("Cannot build the sandbox image: %s", error)
+    app.state.sandboxImageBuild = asyncio.create_task(build())
+
+
+async def close_managers(app: FastAPI):
+    await app.state.deploymentManager.close()
+    await app.state.scheduleManager.close()
+    await app.state.taskManager.close()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Start the task queue, schedules and deployments when the server starts, and stop them when it stops."""
+    add_access_log_timestamp()
+    await start_managers(app)
+    yield
+    await close_managers(app)
 
 
 # The API docs are at /docs.
 app = FastAPI(
     title="Brain",
-    version="0.1.0",  # with CHANGELOG.md
+    version=VERSION,
     description="Submit tasks through a web form; AI agents plan and build each task's project.",
     redoc_url=None,  # Only the Swagger UI at /docs
+    lifespan=lifespan,
 )
 
 # Brain has no login (auth/auth.py) and the server controls the host's Docker.
@@ -68,55 +125,6 @@ agents_logger = logging.getLogger("agents")
 agents_logger.setLevel(logging.INFO)
 agents_logger.addHandler(agents_log_handler)
 agents_logger.propagate = False
-
-
-@app.on_event("startup")
-async def add_access_log_timestamp():
-    # Uvicorn's request log ("GET /tasks HTTP/1.1" 200 OK) has no time. Add it at the start of each line.
-    formatter = AccessFormatter('%(asctime)s %(levelprefix)s %(client_addr)s - "%(request_line)s" %(status_code)s')
-    for handler in logging.getLogger("uvicorn.access").handlers:
-        handler.setFormatter(formatter)
-
-
-@app.on_event("startup")
-async def start_task_manager():
-    app.state.taskManager = TaskManager()
-    app.state.deploymentManager = DeploymentManager()
-    # Agents run their projects through the DeploymentManager (the compose_* tools), on this event loop.
-    app.state.taskManager.agent_runner.connect_deployments(app.state.deploymentManager, asyncio.get_running_loop())
-    await prepare_sandboxes()
-    # Before any task starts: no project keeps running across a restart.
-    try:
-        await app.state.deploymentManager.remove_leftover_projects()
-    except (DeploymentError, ValueError) as error:
-        logging.getLogger(__name__).warning("Cannot remove leftover projects: %s", error)
-    app.state.taskManager.start()
-    app.state.scheduleManager = ScheduleManager(app.state.taskManager)
-    app.state.scheduleManager.start()
-
-
-async def prepare_sandboxes():
-    """Remove sandboxes a server stop left behind (before any task starts a new one), and build the
-    sandbox image in the background (the first agent run waits for it)."""
-    try:
-        await asyncio.to_thread(remove_leftover_sandboxes)
-    except SandboxError as error:
-        logging.getLogger(__name__).warning("Cannot remove leftover sandboxes: %s", error)
-
-    async def build():
-        try:
-            await asyncio.to_thread(build_image)
-        except SandboxError as error:
-            logging.getLogger(__name__).error("Cannot build the sandbox image: %s", error)
-    app.state.sandboxImageBuild = asyncio.create_task(build())
-
-
-@app.on_event("shutdown")
-async def close_task_manager():
-    await app.state.deploymentManager.close()
-    await app.state.scheduleManager.close()
-    await app.state.taskManager.close()
-
 
 
 @app.get("/")

@@ -25,7 +25,7 @@ class TaskDetailsTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(directory.cleanup)
         self.work_root = Path(directory.name)
         self.context = TaskContext(user_id="admin", project_id="p1", requirement="Add a post",
-                                   working_dir="admin/p1")
+                                   working_dir="admin/p1", type="github")
         with patch("agents.tasks.task_manager.AgentRunner"):
             self.manager = TaskManager(self.work_root)
         # run_task logs each step to the real taskManager.log.

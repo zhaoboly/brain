@@ -17,10 +17,12 @@
     "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {}
   },
 
-  // No AI coding tool is installed here: install the one you use (for example Claude Code or
-  // Codex) yourself. AGENTS.md describes the code for them.
+  // Claude Code and Codex, the AI coding tools AGENTS.md is written for, at fixed versions so
+  // every contributor gets the same ones. Update the versions by hand.
   "postCreateCommand": {
     "workspaces-owner": "sudo chown vscode:vscode /workspaces",
+    "claude": "npm install -g @anthropic-ai/claude-code@2.1.325",
+    "codex": "npm install -g @openai/codex@0.169.0",
     "python-deps": "if [ -f server/requirements.txt ]; then python -m pip install -r server/requirements.txt; fi"
   },
 

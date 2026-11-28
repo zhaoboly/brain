@@ -17,8 +17,10 @@ from agents.tasks.task_context import TaskContext
 from agents.runner.handoff import Decision
 from agents.tasks.schedule_manager import ScheduleManager
 from agents.storage.cost_manager import INITIAL_BALANCE, TOP_UP_AMOUNT, CostManager
+from agents.storage.project_manager import ProjectManager
 from agents.runner.agent_runner import AgentRunner
 from time_settings import TIMEZONE
+from version import VERSION
 
 
 class TaskApiTests(unittest.IsolatedAsyncioTestCase):
@@ -46,14 +48,20 @@ class TaskApiTests(unittest.IsolatedAsyncioTestCase):
         with patch("controller.dashboard_controller.needs_setup", return_value=False):
             response = await self.client.get("/dashboard", follow_redirects=False)
         self.assertEqual(response.status_code, 200)
-        self.assertNotIn("{{TIMEZONE}}", response.text)
+        self.assertNotIn("{{", response.text)
+        self.assertIn("Brain v" + VERSION, response.text)
         # The old address is free for a separate task form page.
         self.assertEqual((await self.client.get("/tasks/form")).status_code, 404)
         self.assertEqual((await self.client.get("/tasks")).status_code, 200)
 
     def context(self, **overrides):
         return {"project_id": "p1", "requirement": "Review project",
-                "working_dir": "admin/p1", **overrides}
+                "working_dir": "admin/p1", "type": "github", **overrides}
+
+    def record_projects(self, *project_ids):
+        """Record the projects as the New Project dialog does: tasks run only for recorded projects."""
+        for project_id in project_ids:
+            ProjectManager("admin").add_project(project_id, "", "github", f"https://github.com/org/{project_id}.git")
 
 
 
@@ -69,6 +77,7 @@ class TaskApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.manager.tasks, {})
 
     async def test_user_id_is_authoritative_and_tasks_are_scoped(self):
+        self.record_projects("p1")
         response = await self.client.post("/tasks", json=self.context(user_id="other"))
         self.assertEqual(response.status_code, 202)
         task = response.json()
@@ -93,6 +102,7 @@ class TaskApiTests(unittest.IsolatedAsyncioTestCase):
 
 
     async def test_schedule_button_endpoint_saves_and_dispatches_assistant(self):
+        self.record_projects("p1")
         first = await self.client.post("/tasks/schedules", json=self.context(user_id="other"))
         self.assertEqual(first.status_code, 201)
         schedule = first.json()
@@ -116,6 +126,7 @@ class TaskApiTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(task["context"].user_id, "admin")
 
     async def test_list_and_delete_schedules_are_scoped_and_preserve_existing_runs(self):
+        self.record_projects("p1")
         endpoint = "/tasks/schedules"
         self.assertEqual((await self.client.get(endpoint)).json(), [])
         response = await self.client.post(endpoint, json=self.context())
@@ -142,6 +153,7 @@ class TaskApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(list(self.manager.tasks), task_ids)
 
     async def test_schedule_creation_preserves_broken_artifact(self):
+        self.record_projects("p1")
         artifact = Path(self.directory.name) / "admin" / "artifacts" / "schedule_artifact.json"
         artifact.parent.mkdir(parents=True, exist_ok=True)
         artifact.write_text("invalid json")
@@ -150,6 +162,7 @@ class TaskApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(artifact.read_text(), "invalid json")
 
     async def test_submission_calculates_working_directory(self):
+        self.record_projects("prj007")
         for endpoint in ["/tasks", "/tasks/schedules"]:
             for extra in [{}, {"working_dir": "/tmp/other", "user_id": "other"}]:
                 with self.subTest(endpoint=endpoint, extra=extra):
@@ -173,6 +186,7 @@ class TaskApiTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(response.status_code, 422)
 
     async def test_project_id_accepts_ascii_letters_and_numbers(self):
+        self.record_projects("prj003", "ABC123", "123", "abc", "A")
         for endpoint in ["/tasks", "/tasks/schedules"]:
             for project in ["prj003", "ABC123", "123", "abc", "A"]:
                 with self.subTest(endpoint=endpoint, project=project):
@@ -185,7 +199,7 @@ class TaskApiTests(unittest.IsolatedAsyncioTestCase):
 
 
 
-    async def test_projects_are_local_or_github(self):
+    async def test_projects_are_github_repositories(self):
         url = "https://github.com/org/repo.git"
         with patch("controller.task_controller.check_push_access", new_callable=AsyncMock) as check:
             response = await self.client.post("/tasks/projects", json={"project_id": "repo", "type": "github", "url": url})
@@ -196,15 +210,34 @@ class TaskApiTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(self.manager, "submit", return_value={"id": "t1"}) as submit:
             await self.client.post("/tasks", json={"project_id": "repo", "requirement": "Add a README"})
         self.assertEqual(submit.call_args.args[0].url, url)
-        # Static client projects were removed, and new projects can no longer be local.
+        # Static and local projects were removed.
         for project_type in ["static", "local"]:
-            response = await self.client.post("/tasks/projects", json={"project_id": "todo", "type": project_type})
+            response = await self.client.post("/tasks/projects", json={
+                "project_id": "todo", "type": project_type, "url": "https://github.com/org/todo.git"})
             self.assertEqual(response.status_code, 422)
+
+    async def test_a_project_needs_a_repository_url(self):
+        with patch("controller.task_controller.check_push_access", new_callable=AsyncMock) as check:
+            response = await self.client.post("/tasks/projects", json={"project_id": "repo", "type": "github"})
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.json()["detail"][0]["loc"], ["body", "url"])
+        check.assert_not_awaited()
+        self.assertEqual((await self.client.get("/tasks/projects")).json(), [])
+
+    async def test_a_task_for_a_project_that_was_never_created_is_rejected(self):
+        for endpoint in ["/tasks", "/tasks/schedules"]:
+            with self.subTest(endpoint=endpoint):
+                response = await self.client.post(endpoint, json=self.context())
+                self.assertEqual(response.status_code, 404)
+                self.assertIn("create it with New Project", response.json()["detail"])
+        self.assertEqual(self.manager.tasks, {})
+        self.assertEqual(self.app.state.scheduleManager.list_schedules("admin"), [])
+        self.assertEqual((await self.client.get("/tasks/projects")).json(), [])
 
     async def test_a_projects_description_can_be_changed(self):
         url = "https://github.com/org/repo.git"
         with patch("controller.task_controller.check_push_access", new_callable=AsyncMock):
-            await self.client.post("/tasks/projects", json={"project_id": "repo", "url": url})
+            await self.client.post("/tasks/projects", json={"project_id": "repo", "type": "github", "url": url})
         response = await self.client.patch("/tasks/projects/repo", json={"description": "  A blog\n"})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["description"], "A blog")
@@ -228,6 +261,7 @@ class TaskApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.client.get("/tasks/projects")).json(), [])
 
     async def test_schedule_endpoint_saves_selected_frequency(self):
+        self.record_projects("p1")
         for cron in ["*/5 * * * *", "0 * * * *", "30 9 * * *", "15 14 * * 1"]:
             with self.subTest(cron=cron):
                 response = await self.client.post("/tasks/schedules", json={**self.context(), "cron": cron})
@@ -251,6 +285,7 @@ class TaskApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(path.exists())
 
     async def test_scheduled_task_status_is_visible_in_task_list(self):
+        self.record_projects("p1")
         response = await self.client.post("/tasks/schedules", json=self.context())
         due = datetime.fromisoformat(response.json()["next_run_at"])
         self.app.state.scheduleManager.check_due_schedules(due)

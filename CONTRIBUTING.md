@@ -91,7 +91,7 @@ observed with the old and the new prompt, because prompt changes can't be fully 
 
 Versions follow [Semantic Versioning](https://semver.org/). For a release, the maintainer moves the
 **Unreleased** entries in `CHANGELOG.md` under the new version, sets the version in
-`server/main.py`, and tags the commit `vX.Y.Z`.
+`server/version.py`, and tags the commit `vX.Y.Z`.
 
 ## License
 
