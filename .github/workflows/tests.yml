@@ -38,7 +38,7 @@ jobs:
 
       # For the dashboard script checks (tests/test_dashboard.py), which the server container
       # skips because it has no Node.js.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
 
