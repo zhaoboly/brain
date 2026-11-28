@@ -1,6 +1,7 @@
 # Contributing to Brain
 
-Thank you for helping. Bug reports, ideas and pull requests are all welcome.
+Thank you for helping. Bug reports, ideas and pull requests are all welcome. Everyone who takes
+part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Before you start
 

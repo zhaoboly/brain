@@ -1,8 +1,8 @@
 # Brain - an Always-On Agent
 
-Brain is a self-hosted AI development agent team. You describe what you want in a web dashboard; a team
-of AI agents plans the work, writes the code in your GitHub repository, builds and runs it in
-Docker, checks it, and commits it. You can run the result with one click, and schedule recurring
+Brain is a self-hosted AI development team. You describe what you want in a web dashboard; its
+agents plan the work, write the code in your GitHub repository, build and run it in Docker,
+check it, and commit it. You can run the result with one click, and schedule recurring
 work, such as "add a new blog post every morning".
 
 Brain runs on your own machine, with your own API keys. It has no database or separate frontend:
