@@ -56,6 +56,9 @@ Brain is designed for **one person, on their own machine**. It has no login. Its
   and the settings API never returns secret values.
 - **Compose policy:** a project's compose file is rejected before it runs if it reaches outside
   the project folder.
+- **Project runtime networks:** project services are on isolated Docker bridges. A Brain-owned
+  relay publishes the web preview on localhost. Image builds still use Docker's build network
+  for dependency downloads.
 
 ### In scope
 
@@ -74,8 +77,8 @@ A break of one of these protections is a vulnerability, for example:
 - **Exposing Brain to a network.** Publishing its port beyond `127.0.0.1`, or putting it behind a
   proxy, a tunnel or a shared host, is not supported: anyone who can reach it can run agents and
   use your Docker. Real accounts are not built yet.
-- **Known limitation:** the containers of a project you **Run** can reach Brain's port, and its
-  API has no login. Their code is written by agents, so look at a project before you run it.
+- **Build-time networking:** runtime isolation starts when project services run. Review untrusted
+  Dockerfiles before building them because build steps can make network requests.
 - **What agents write inside the project.** An agent can be misled (for example by instructions
   hidden in a web page) into writing wrong or harmful code in its own project and repository.
   Review agents' commits as you would review anyone's. It is a vulnerability only when it breaks

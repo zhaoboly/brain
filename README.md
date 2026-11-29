@@ -40,7 +40,7 @@ flowchart LR
 Brain runs on macOS or Linux.
 
 **You need:**
-- **Docker:** Docker Desktop on macOS. On Linux, Docker Engine with the Compose plugin, with your
+- **Docker:** Docker Desktop on macOS. On Linux, Docker Engine 28 or newer with the Compose plugin, with your
   user in the `docker` group (otherwise every Docker command needs `sudo`).
 - **One AI API key:** [OpenAI](https://platform.openai.com/api-keys) or
   [Anthropic](https://console.anthropic.com/). If you set both, the agents use OpenAI.
@@ -96,8 +96,10 @@ Brain's agents run shell commands and Docker, so it is built to contain them:
 The Brain server itself controls your Docker (it mounts `/var/run/docker.sock`) to run the
 sandboxes and projects. Run Brain only on a machine where that is acceptable.
 
-Known limitation: the containers of a project you run can still reach Brain's port, and Brain's API
-has no login. Their code is written by agents, so run projects you have looked at.
+Running project services can communicate on their project's isolated Docker networks. They have
+no route to Brain, the host, or the internet. A Brain-owned relay publishes the preview on
+localhost. Docker image builds retain networking for dependency downloads, so review untrusted
+Dockerfiles before building them.
 
 To report a security problem, see [SECURITY.md](SECURITY.md); don't open a public issue.
 

@@ -6,6 +6,8 @@ All notable changes to Brain are listed here. The format follows
 
 ## [Unreleased]
 
+- Run project services on isolated Docker networks and publish their localhost previews through a relay.
+
 ## [0.1.0] - 2026-11-28
 
 The first public release.

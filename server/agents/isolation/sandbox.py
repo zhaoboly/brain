@@ -35,6 +35,8 @@ from deepagents.backends.protocol import ExecuteResponse
 
 from agents.isolation.safe_environment import safe_environment
 
+PROJECT_NETWORK_LABEL = "brain.project-network"
+
 
 SANDBOX_IMAGE = "brain-sandbox"
 SANDBOX_IMAGE_DIR = Path(__file__).resolve().parents[1] / "harness" / "sandbox"
@@ -188,7 +190,8 @@ class Sandbox:
 
     def join_project_networks(self, compose_project: str) -> None:
         """Connect to the networks of the project's containers, so commands reach them by service name."""
-        networks = docker("network", "ls", "-q", "--filter", f"label=com.docker.compose.project={compose_project}")
+        networks = docker("network", "ls", "-q", "--filter", f"label=com.docker.compose.project={compose_project}",
+                          "--filter", f"label={PROJECT_NETWORK_LABEL}=true")
         for network in networks.split():
             if network in self.joined_networks:
                 continue

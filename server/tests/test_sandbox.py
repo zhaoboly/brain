@@ -150,7 +150,8 @@ class RealSandboxTests(unittest.TestCase):
         self.addCleanup(subprocess.run, ["docker", "volume", "rm", "-f", sandbox.home_volume()], capture_output=True)
         # A project service on its own network, like a compose project's.
         project = f"brain-fw-test-{uuid4().hex[:8]}"
-        subprocess.run(["docker", "network", "create", "--label", f"com.docker.compose.project={project}", project],
+        subprocess.run(["docker", "network", "create", "--label", f"com.docker.compose.project={project}",
+                        "--label", "brain.project-network=true", project],
                        check=True, capture_output=True)
         self.addCleanup(subprocess.run, ["docker", "network", "rm", project], capture_output=True)
         subprocess.run(["docker", "run", "-d", "--rm", "--name", project, "--network", project,

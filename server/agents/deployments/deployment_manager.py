@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import re
+import socket
 import tempfile
 from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime
@@ -15,7 +16,7 @@ from agents.runner.agent_runner import WORK_ROOT
 from agents.storage.artifact_paths import user_artifacts_dir
 from agents.deployments.compose_policy import ComposePolicyError, check_compose
 from agents.isolation.safe_environment import safe_environment
-from agents.isolation.sandbox import SANDBOX_IMAGE, SANDBOX_LABEL, SandboxError, build_image
+from agents.isolation.sandbox import PROJECT_NETWORK_LABEL, SANDBOX_IMAGE, SANDBOX_LABEL, SandboxError, build_image
 from time_settings import TIMEZONE
 
 
@@ -26,6 +27,15 @@ FIRST_DEPLOYMENT_PORT = 9001
 PORT_ATTEMPTS = 20
 # The Compose project names Brain gives projects: "brain-" and 16 hex digits (Brain's own stack is "brain").
 BRAIN_COMPOSE_PROJECT = re.compile(r"brain-[0-9a-f]{16}")
+PREVIEW_SERVICE = "brain-preview"
+PREVIEW_INGRESS = "brain-preview-ingress"
+PREVIEW_INTERNAL = "brain-preview-internal"
+PREVIEW_PORT = 8080
+ISOLATED_BRIDGE = {
+    "driver": "bridge", "internal": True, "enable_ipv4": True, "enable_ipv6": False,
+    "driver_opts": {"com.docker.network.bridge.gateway_mode_ipv4": "isolated"},
+}
+PREVIEW_SCRIPT = Path(__file__).with_name("preview_relay.py")
 PORT_IN_USE = re.compile(r"port is already allocated|address already in use|ports are not available", re.I)
 DEPLOYMENT_LIFETIME_SECONDS = 10 * 60
 # How much of a failed build's output the error keeps: enough for a compiler error or test report.
@@ -318,8 +328,7 @@ class DeploymentManager:
             raise DeploymentError(f"The build did not finish within {minutes} minutes.") from error
 
     async def healthy(self, network: str, service: str, port: int):
-        """Wait until the web service answers on the project's own network, from a short-lived
-        container of the sandbox image (it has curl; the server is not on the project's network)."""
+        """Wait until the preview relay serves the web application, using a short-lived curl container."""
         script = (
             f'for i in $(seq {HEALTH_CHECK_SECONDS}); do '
             'code=$(curl --silent --noproxy "*" --max-time 3 --output /dev/null --write-out "%{http_code}" "$URL"); '
@@ -336,32 +345,74 @@ class DeploymentManager:
         except (DeploymentError, SandboxError, asyncio.TimeoutError) as error:
             raise DeploymentError("The web application did not become healthy. Check its container logs.") from error
 
-    def web_network(self, config: dict, web: dict, compose_project: str) -> str:
-        """The Docker name of the first network the web service is on."""
-        name = next(iter(web.get("networks") or {"default": None}))
-        return (config.get("networks", {}).get(name) or {}).get("name") or f"{compose_project}_{name}"
+    async def preview_image(self) -> str:
+        version = (await self.docker("version", "--format", "{{.Server.Version}}")).strip()
+        major = re.match(r"\d+", version)
+        if major is None or int(major[0]) < 28:
+            raise DeploymentError("Isolated project previews require Docker Engine 28 or newer.")
+        image = (await self.docker("inspect", "--format", "{{.Image}}", socket.gethostname())).strip()
+        if not re.fullmatch(r"sha256:[0-9a-f]{64}", image):
+            raise DeploymentError("Cannot identify Brain's image for the isolated preview.")
+        return image
 
-    def reserve_port(self, user_id: str, project_id: str, entry: dict, config: dict, web: dict,
+    def isolate_project(self, config: dict, key: str, web: dict, port: int, image: str) -> dict:
+        services = config["services"]
+        networks = config.setdefault("networks", {})
+        if PREVIEW_SERVICE in services or {PREVIEW_INGRESS, PREVIEW_INTERNAL} & networks.keys():
+            raise DeploymentError("The brain-preview service and its preview network names are reserved.")
+        for service in services.values():
+            if service.get("network_mode") or service.get("external_links") or service.get("provider"):
+                raise DeploymentError("Project services must use Brain-managed Compose networks.")
+            service.pop("ports", None)
+            service.pop("container_name", None)
+            service["cap_drop"] = sorted(set(service.get("cap_drop") or []) | {"NET_RAW"})
+            if not service.get("networks"):
+                service["networks"] = {"default": None}
+                networks.setdefault("default", {})
+        for name in networks:
+            networks[name] = {
+                **ISOLATED_BRIDGE, "name": f"{key}_isolated_{name}",
+                "labels": {PROJECT_NETWORK_LABEL: "true"},
+            }
+        networks[PREVIEW_INTERNAL] = ISOLATED_BRIDGE
+        networks[PREVIEW_INGRESS] = {"driver": "bridge"}
+        web["networks"][PREVIEW_INTERNAL] = {"aliases": ["brain-preview-target"]}
+        preview = {
+            "image": image, "pull_policy": "never", "user": "65534:65534",
+            "entrypoint": ["python", "-I", "-c", PREVIEW_SCRIPT.read_text(encoding="utf-8"), str(port)],
+            "cap_drop": ["ALL"], "read_only": True,
+            "security_opt": ["no-new-privileges:true"],
+            "sysctls": {"net.ipv4.ip_forward": "0", "net.ipv6.conf.all.forwarding": "0"},
+            "networks": {
+                PREVIEW_INTERNAL: {"interface_name": "project0"},
+                PREVIEW_INGRESS: {"gw_priority": 1},
+            },
+        }
+        services[PREVIEW_SERVICE] = preview
+        return preview
+
+    def reserve_port(self, user_id: str, project_id: str, entry: dict, config: dict, preview: dict,
                      generated: Path, requested: int | None, skip: set[int]) -> dict:
         """Choose the web service's port on this machine, write the compose file that publishes it
         (on 127.0.0.1 only), and record it before Docker work, so concurrent starts choose others."""
         with self.port_allocation_lock():
             port = self.allocate_port(user_id, project_id, requested=requested,
                                       preferred=entry.get("port"), skip=skip)
-            web["ports"] = [{"target": entry["container_port"], "published": str(port),
+            preview["ports"] = [{"target": PREVIEW_PORT, "published": str(port),
                              "host_ip": "127.0.0.1", "protocol": "tcp"}]
             generated.write_text(json.dumps(config, indent=2), encoding="utf-8")
             entry = {**entry, "port": port, "url": f"http://localhost:{port}/"}
             self.record(user_id, entry)
             return entry
 
-    async def up(self, user_id: str, project_id: str, entry: dict, config: dict, web: dict,
+    async def up(self, user_id: str, project_id: str, entry: dict, config: dict, preview: dict,
                  generated: Path, project_dir: Path, requested: int | None) -> dict:
         """`docker compose up`; when another program uses the port, try the next free one."""
         skipped = set()
         while True:
             try:
-                await self.docker(*self.compose_command(entry), "up", "-d", cwd=project_dir)
+                await self.docker(*self.compose_command(entry), "up", "-d", "--no-build", "--remove-orphans",
+                                  cwd=project_dir)
                 return entry
             except DeploymentError as error:
                 if not PORT_IN_USE.search(str(error)):
@@ -371,7 +422,7 @@ class DeploymentManager:
                 skipped.add(entry["port"])
                 if len(skipped) >= PORT_ATTEMPTS:
                     raise DeploymentError("Could not find a free port on this machine.") from error
-                entry = self.reserve_port(user_id, project_id, entry, config, web, generated, requested, skipped)
+                entry = self.reserve_port(user_id, project_id, entry, config, preview, generated, requested, skipped)
 
     async def start(self, user_id: str, project_id: str, port: int | None = None, *,
                     rebuild: bool = False) -> dict:
@@ -420,13 +471,7 @@ class DeploymentManager:
             container_port = targets[0]
             if not 1 <= container_port <= 65535:
                 raise DeploymentError("Application port must be between 1 and 65535.")
-            # Brain publishes only the web service's port; the project's own published ports are dropped.
-            for service in services.values():
-                if service.get("network_mode"):
-                    raise DeploymentError("Project services must use Compose networks, not network_mode.")
-                service.pop("ports", None)
-                service.pop("container_name", None)
-            network = self.web_network(config, web, key)
+            preview = self.isolate_project(config, key, web, container_port, await self.preview_image())
             # Keep resolved deployment configuration outside the application's
             # source tree and Docker build context.
             deployment_dir = user_artifacts_dir(self.work_root, user_id) / "deployments" / project_id
@@ -441,17 +486,17 @@ class DeploymentManager:
             }
             if rebuilding:
                 entry = {**current, **entry}
-            entry = self.reserve_port(user_id, project_id, entry, config, web, generated, port, set())
+            entry = self.reserve_port(user_id, project_id, entry, config, preview, generated, port, set())
             built = False
             try:
                 await self.build(entry, project_dir)
                 built = True
-                entry = await self.up(user_id, project_id, entry, config, web, generated, project_dir, port)
+                entry = await self.up(user_id, project_id, entry, config, preview, generated, project_dir, port)
                 ids = (await self.docker(*self.compose_command(entry), "ps", "-q", service_name)).splitlines()
                 if len(ids) != 1:
                     raise DeploymentError("The web service did not create exactly one container.")
                 entry["container_id"] = ids[0]
-                await self.healthy(network, service_name, container_port)
+                await self.healthy(f"{key}_{PREVIEW_INGRESS}", PREVIEW_SERVICE, PREVIEW_PORT)
                 entry["status"] = "running"
                 started = self.now()
                 entry["run_id"] = str(uuid4())

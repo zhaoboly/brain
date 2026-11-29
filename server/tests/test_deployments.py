@@ -11,7 +11,9 @@ from httpx import ASGITransport, AsyncClient
 
 from auth.auth import current_user
 from controller.deployment_controller import router
-from agents.deployments.deployment_manager import DEPLOYMENT_LIFETIME_SECONDS, DeploymentError, DeploymentManager
+from agents.deployments.deployment_manager import (
+    DEPLOYMENT_LIFETIME_SECONDS, PREVIEW_PORT, PREVIEW_SERVICE, DeploymentError, DeploymentManager,
+)
 from time_settings import TIMEZONE
 
 
@@ -38,6 +40,10 @@ class DeploymentManagerTests(unittest.IsolatedAsyncioTestCase):
 
     def docker_mock(self):
         async def docker(*args, **kwargs):
+            if args[0] == "version":
+                return "28.0.0"
+            if args[0] == "inspect":
+                return "sha256:" + "a" * 64
             if "config" in args:
                 return json.dumps(self.config)
             if "ps" in args:
@@ -55,13 +61,21 @@ class DeploymentManagerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(entry["container_port"], 8056)
         self.assertEqual(entry["url"], "http://localhost:9001/")
         self.assertEqual(entry["container_id"], "container123")
-        healthy.assert_awaited_once_with("project-default", "web", 8056)
+        healthy.assert_awaited_once_with(f"{entry['compose_project']}_brain-preview-ingress", PREVIEW_SERVICE, PREVIEW_PORT)
         saved = self.manager.status("alice", "prj003")
         self.assertEqual(saved, entry)
         generated = json.loads(Path(entry["compose_file"]).read_text())
         web = generated["services"]["web"]
-        # The project's own "8056:8056" is replaced: only Brain's port, and only on this machine.
-        self.assertEqual(web["ports"], [{"target": 8056, "published": "9001", "host_ip": "127.0.0.1", "protocol": "tcp"}])
+        preview = generated["services"][PREVIEW_SERVICE]
+        self.assertEqual(preview["ports"], [
+            {"target": PREVIEW_PORT, "published": "9001", "host_ip": "127.0.0.1", "protocol": "tcp"},
+        ])
+        self.assertNotIn("ports", web)
+        self.assertIn("NET_RAW", web["cap_drop"])
+        for name in web["networks"]:
+            network = generated["networks"][name]
+            self.assertTrue(network["internal"])
+            self.assertEqual(network["driver_opts"]["com.docker.network.bridge.gateway_mode_ipv4"], "isolated")
         self.assertNotIn("container_name", web)
         self.assertEqual((self.project / "compose.yaml").read_text(), "services: {}\n")
         self.assertTrue(any("up" in call.args for call in docker.await_args_list))
@@ -73,7 +87,8 @@ class DeploymentManagerTests(unittest.IsolatedAsyncioTestCase):
 
         async def busy_port(*args, **kwargs):
             if "up" in args:
-                port = json.loads(Path(args[args.index("-f") + 1]).read_text())["services"]["web"]["ports"][0]["published"]
+                config = json.loads(Path(args[args.index("-f") + 1]).read_text())
+                port = config["services"][PREVIEW_SERVICE]["ports"][0]["published"]
                 published.append(port)
                 if port == "9001":
                     raise DeploymentError("Bind for 127.0.0.1:9001 failed: port is already allocated")

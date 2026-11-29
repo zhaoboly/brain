@@ -42,7 +42,7 @@ Log entry format:
 - The project builds, runs and is tested in its own containers, from its own Dockerfiles and Compose file. Use the tools: `compose_up` (build and start; call it again after every change), `compose_ps`, `compose_logs`, `compose_exec` and `compose_down`.
 - Run builds and tests inside the project's containers: in a Dockerfile build stage (for example `RUN gradle build`, which also runs the tests, or `RUN npm ci && npm test`), so `compose_up` fails when they fail, or with `compose_exec` in a running service that has the tools.
 - If `compose_up` fails, read the error and logs it returns, fix the source code, the Dockerfile or the Compose file, and call `compose_up` again.
-- After `compose_up`, reach the project's services from the shell by service name, for example `curl http://<service>:<port>/health`. Do not use `localhost`: the sandbox is a separate container. The user opens the project from the dashboard.
+- After `compose_up`, reach the project's services from the shell by service name, for example `curl http://<service>:<port>/health`. The sandbox is a separate container. The user opens the project from the dashboard. Project services have no outbound network access at runtime. Download dependencies in the image build.
 
 {rules_coding}
 
