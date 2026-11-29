@@ -436,12 +436,12 @@ async function submitTask(cron = null) {
 }
 
 // The task's "tokens", set when each of its runs finishes (task_manager.py update_tokens), such as
-// "45.3k", with the exact number on hover. "—" until a run has finished, and for tasks from before.
+// "45.3k", with the exact number on hover. Empty until a run has finished, and for tasks from before.
 // Tokens in thousands, always with one decimal: 1100.0K, not 1.1M.
 const tokenFormat = new Intl.NumberFormat("en", { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false });
 const exactFormat = new Intl.NumberFormat("en");
 function tokensCell(task) {
-  if (typeof task.tokens !== "number") return cell("—", "tokens");
+  if (typeof task.tokens !== "number") return cell("", "tokens");
   const td = cell(tokenFormat.format(task.tokens / 1000) + "K", "tokens");
   td.title = exactFormat.format(task.tokens) + " tokens";
   return td;

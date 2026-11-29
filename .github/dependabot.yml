@@ -8,9 +8,10 @@ updates:
     schedule:
       interval: weekly
     groups:
-      # LangChain's packages are released together and must match each other.
+      # LangChain's packages are released together and must match each other. The providers' SDKs
+      # come with them, so a new SDK is tested with the LangChain wrapper that calls it.
       langchain:
-        patterns: ["langchain*", "langgraph*", "deepagents"]
+        patterns: ["langchain*", "langgraph*", "deepagents", "openai", "anthropic"]
 
   # The actions in .github/workflows/.
   - package-ecosystem: github-actions
