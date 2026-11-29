@@ -25,6 +25,11 @@ flowchart LR
   stopped.
 - Each project builds, runs and tests in its own containers, from its own Dockerfile, so it can
   use any language or framework.
+- **Projects have no internet access while they run** (see [Safety](#safety)): only the image build
+  can download. So Brain builds web applications that work on their own, such as a blog, a to-do
+  list or a dashboard over their own data. It turns down a requirement that needs an outside service
+  while the project runs, such as a weather or AI API, sending email, or signing in with GitHub, and
+  the task's **Details** say why.
 
 ## Features
 
@@ -40,8 +45,8 @@ flowchart LR
 Brain runs on macOS or Linux.
 
 **You need:**
-- **Docker:** Docker Desktop on macOS. On Linux, Docker Engine 28 or newer with the Compose plugin, with your
-  user in the `docker` group (otherwise every Docker command needs `sudo`).
+- **Docker** with Docker Engine 28 or newer: Docker Desktop on macOS (Settings → About shows its
+  Engine version), or on Linux, Docker Engine with the Compose plugin, with your user in the `docker` group (otherwise every Docker command needs `sudo`).
 - **One AI API key:** [OpenAI](https://platform.openai.com/api-keys) or
   [Anthropic](https://console.anthropic.com/). If you set both, the agents use OpenAI.
   The models are `gpt-6-luna` and `claude-opus-5-5` (`server/agents/runner/models.py`).

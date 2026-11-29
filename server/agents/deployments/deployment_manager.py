@@ -31,10 +31,18 @@ PREVIEW_SERVICE = "brain-preview"
 PREVIEW_INGRESS = "brain-preview-ingress"
 PREVIEW_INTERNAL = "brain-preview-internal"
 PREVIEW_PORT = 8080
-ISOLATED_BRIDGE = {
-    "driver": "bridge", "internal": True, "enable_ipv4": True, "enable_ipv6": False,
-    "driver_opts": {"com.docker.network.bridge.gateway_mode_ipv4": "isolated"},
-}
+
+
+def isolated_bridge(**settings) -> dict:
+    """A new internal bridge network with no route to the host, for one network of one deployment.
+    A new dict each time, so changing one network's settings never changes another's."""
+    return {
+        "driver": "bridge", "internal": True, "enable_ipv4": True, "enable_ipv6": False,
+        "driver_opts": {"com.docker.network.bridge.gateway_mode_ipv4": "isolated"},
+        **settings,
+    }
+
+
 PREVIEW_SCRIPT = Path(__file__).with_name("preview_relay.py")
 PORT_IN_USE = re.compile(r"port is already allocated|address already in use|ports are not available", re.I)
 DEPLOYMENT_LIFETIME_SECONDS = 10 * 60
@@ -370,11 +378,10 @@ class DeploymentManager:
                 service["networks"] = {"default": None}
                 networks.setdefault("default", {})
         for name in networks:
-            networks[name] = {
-                **ISOLATED_BRIDGE, "name": f"{key}_isolated_{name}",
-                "labels": {PROJECT_NETWORK_LABEL: "true"},
-            }
-        networks[PREVIEW_INTERNAL] = ISOLATED_BRIDGE
+            networks[name] = isolated_bridge(
+                name=f"{key}_isolated_{name}", labels={PROJECT_NETWORK_LABEL: "true"},
+            )
+        networks[PREVIEW_INTERNAL] = isolated_bridge()
         networks[PREVIEW_INGRESS] = {"driver": "bridge"}
         web["networks"][PREVIEW_INTERNAL] = {"aliases": ["brain-preview-target"]}
         preview = {

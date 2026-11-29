@@ -6,9 +6,7 @@ All notable changes to Brain are listed here. The format follows
 
 ## [Unreleased]
 
-- Run project services on isolated Docker networks and publish their localhost previews through a relay.
-
-## [0.1.0] - 2026-11-28
+## [0.1.0] - 2026-11-29
 
 The first public release.
 
@@ -30,7 +28,8 @@ The first public release.
   (up to 10 minutes).
 - A settings page for the API keys (OpenAI or Anthropic) and the GitHub login.
 - Safety: localhost only, a sandbox with a firewall for each agent run, no keys for agents or
-  projects, and a compose policy for projects.
+  projects, and a compose policy for projects. A running project has no internet access and no
+  route to Brain or your machine; a relay publishes its web page on localhost.
 - A security policy (`SECURITY.md`), a contributor guide (`CONTRIBUTING.md`), a code of conduct
   (`CODE_OF_CONDUCT.md`), issue forms and a pull request template.
 - GitHub Actions runs the tests on every pull request and push to `main`, builds the server image

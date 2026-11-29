@@ -105,6 +105,17 @@ When the plan ends, append one log entry to the "logs" of the requirement:
 ## Environment
 - Use the current stable versions of all libraries.
 - Make the environment first.
+- The application has no internet access while it runs. Its services can reach only each other.
+  Only the Docker image build can download (packages, data files, fonts, scripts).
+  - Plan every dependency to be downloaded or included in the image build: no CDN links in pages,
+    no packages installed when a container starts, no data fetched on first use.
+  - Data that comes from the internet must be fetched in the image build and served from the image.
+    It is then only as new as the last `compose_up`. Write this in the plan when the requirement
+    expects current data.
+  - Do not plan calls from the application to outside services while it runs (for example a weather
+    or AI API, an RSS feed, sending email, payments, or signing in with GitHub or Google). If the
+    requirement cannot be satisfied without one, use `failed`, and in the log name the outside
+    service it needs and say that Brain's projects cannot reach the internet while they run.
 - Write verification checks that run in the project's Docker containers (for example "the tests pass in
   the Docker build"), not commands on a machine with the tools installed.
 
