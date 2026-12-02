@@ -4,7 +4,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from agents.github.git_mirror import GitMirrorError, current_branch, github_url, mirror_path, pull_from_github, push_to_github
+from agents.github.git_mirror import (GitMirrorError, branch_exists, current_branch, github_url, mirror_path,
+                                      pull_from_github, push_branch, push_to_github, valid_branch_name)
 from agents.github.github_access import GitHubAccessError
 
 
@@ -81,6 +82,23 @@ class GitMirrorTests(unittest.TestCase):
         push_to_github(self.project, self.url, self.mirror)
         self.assertFalse(marker.exists())
         self.assertEqual(self.github_log(), ["feature.txt", "first"])
+
+    def test_a_branch_can_be_pushed_under_another_name(self):
+        self.clone_as_agent()
+        self.commit_as_agent("feature.txt")
+        pull_from_github(self.url, self.mirror)
+        self.assertFalse(branch_exists(self.mirror, "agent-add-feature"))
+        push_branch(self.project, self.url, self.mirror, "main", "agent-add-feature")
+        branch_log = git("--git-dir", str(self.github), "log", "--format=%s", "agent-add-feature").split()
+        self.assertEqual(branch_log, ["feature.txt", "first"])
+        self.assertEqual(self.github_log(), ["first"])
+        self.assertTrue(branch_exists(self.mirror, "agent-add-feature"))
+
+    def test_branch_names(self):
+        for name in ["main", "agent/work", "feature-1.2_x"]:
+            self.assertTrue(valid_branch_name(name), name)
+        for name in ["", "-x", "a..b", "a//b", "a/", "a.", "a.lock", "a b", "a~1", "a:b", "@{1}", "x" * 101]:
+            self.assertFalse(valid_branch_name(name), name)
 
     def test_detached_or_missing_repositories_are_reported(self):
         self.project.mkdir(parents=True)

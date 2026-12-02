@@ -96,6 +96,16 @@ class ProjectToolsTests(unittest.TestCase):
             (*compose, "logs", "--no-color", "--tail", "50", "web"),
         ])
 
+    def test_git_push_of_a_project_with_review_branches_goes_through_them(self):
+        review_branches = Mock()
+        review_branches.push.return_value = "Pushed to agent-add-post."
+        tools = self.tools(github_url="https://github.com/org/repo.git", git_mirror=Path("/m.git"),
+                           review_branches=review_branches)
+        with patch("agents.harness.tools.project_tools.push_to_github") as push:
+            self.assertEqual(tools["git_push"].invoke({}), "Pushed to agent-add-post.")
+        review_branches.push.assert_called_once_with(Path("/work/alice/prj001"))
+        push.assert_not_called()
+
     def test_git_push_reports_a_refused_push(self):
         from agents.github.git_mirror import GitMirrorError
         tools = self.tools(github_url="https://github.com/org/repo.git", git_mirror=Path("/m.git"))

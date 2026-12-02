@@ -58,6 +58,8 @@ const newProjectButton = document.getElementById("new-project");
 const newProjectDialog = document.getElementById("new-project-dialog");
 const newProjectForm = document.getElementById("new-project-form");
 const githubProjectUrlInput = document.getElementById("github-project-url");
+const reviewBranchesInput = document.getElementById("github-project-review-branches");
+const projectBranch = document.getElementById("project-branch");
 const newProjectError = document.getElementById("new-project-error");
 const cancelNewProject = document.getElementById("cancel-new-project");
 const confirmNewProject = document.getElementById("confirm-new-project");
@@ -102,6 +104,45 @@ function showProjectDescription() {
   editDescriptionButton.hidden = !project;
   projectDescription.textContent = project ? (project.description || "No description") : "";
   projectDescription.classList.toggle("placeholder", Boolean(project) && !project.description);
+  showProjectBranch(project);
+}
+
+// A project with review branches (review_branches.py): its agents push only to the current one, which
+// is named at its first developer task and replaced after it is merged or deleted.
+function showProjectBranch(project) {
+  projectBranch.hidden = !project?.review_branches;
+  projectBranch.replaceChildren();
+  if (!project?.review_branches) return;
+  if (!project.branch) {
+    projectBranch.append("Agents push to review branches; the first one starts with the next task.");
+    return;
+  }
+  const name = document.createElement("code");
+  name.textContent = project.branch;
+  projectBranch.append("Review branch: ", name);
+  if (!project.branch_pushed) {
+    projectBranch.append(" (not pushed yet)");
+    return;
+  }
+  const link = document.createElement("a");
+  // GitHub's compare page opens a pull request into the default branch.
+  link.href = project.url.replace(/\/+$/, "").replace(/\.git$/i, "") + "/compare/" + encodeURI(project.branch) + "?expand=1";
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.textContent = "Open pull request ↗";
+  projectBranch.append(link);
+}
+
+// The agents change the review branch as they work, so it is refreshed with the task list, without
+// rebuilding the project list (which would close an open dropdown).
+async function refreshProjectBranch() {
+  const project = selectedProject();
+  if (!project?.review_branches) return;
+  const response = await apiFetch("/tasks/projects");
+  const loaded = (await response.json()).find(item => item.project_id === project.project_id);
+  if (!loaded) return;
+  Object.assign(project, { branch: loaded.branch, branch_pushed: loaded.branch_pushed });
+  if (selectedProject() === project) showProjectBranch(project);
 }
 
 // The Edit button turns the description into a field with Save and Cancel.
@@ -200,7 +241,7 @@ function changeProject() {
 
 projectSelect.addEventListener("change", changeProject);
 
-// Projects are GitHub repositories: the dialog asks only for the URL.
+// Projects are GitHub repositories: the dialog asks for the URL, and whether to use review branches.
 newProjectButton.addEventListener("click", () => {
   newProjectForm.reset();
   newProjectError.hidden = true;
@@ -221,6 +262,8 @@ newProjectForm.addEventListener("submit", async (event) => {
   newProjectError.hidden = true;
   if (!githubProjectUrlInput.reportValidity()) return;
   const url = githubProjectUrlInput.value.trim();
+  // "Agents push to": the main branch (the default) or review branches.
+  const reviewBranches = reviewBranchesInput.checked;
   let projectId;
   try {
     projectId = projectIdFromGithubUrl(url);
@@ -243,7 +286,7 @@ newProjectForm.addEventListener("submit", async (event) => {
   try {
     await apiFetch("/tasks/projects", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ project_id: projectId, type: "github", url }),
+      body: JSON.stringify({ project_id: projectId, type: "github", url, review_branches: reviewBranches }),
     });
     await loadProjects(projectId);
     newProjectDialog.close();
@@ -782,7 +825,7 @@ topUpButton.addEventListener("click", async () => {
 // The project list is not refreshed here: it loads only on page load and after a submit.
 function refresh() {
   return Promise.all([
-    loadTasks(), loadBalance(), loadDeployment(),
+    loadTasks(), loadBalance(), loadDeployment(), refreshProjectBranch().catch(() => {}),
     schedulesPanel.hidden ? undefined : loadSchedules(),
   ]);
 }

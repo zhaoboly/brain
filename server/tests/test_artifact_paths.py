@@ -141,6 +141,64 @@ class ArtifactPathTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(brain.is_symlink())
         self.assertEqual(original.read_text(), '{"keep": true}')
 
+    def run_github_agents(self, project_id, review_branches):
+        """Run the assistant, the architect and the developer of a GitHub project, with GitHub and the
+        sandbox replaced. Returns each agent's create_deep_agent arguments and first message."""
+        url = "https://github.com/org/blog.git"
+        ProjectManager("alice", work_root=self.root).add_project(project_id, "", "github", url,
+                                                                 review_branches=review_branches)
+        context = TaskContext(user_id="alice", project_id=project_id, requirement="Add a post",
+                              working_dir=f"alice/{project_id}", type="github", url=url)
+        runner = AgentRunner.__new__(AgentRunner)
+        runner.script_dir = Path(__file__).resolve().parents[1] / "agents"
+        runner.deployments = runner.event_loop = None
+        agent = Mock()
+        agent.invoke.return_value = {
+            "messages": [SimpleNamespace(text="Done")],
+            "structured_response": Decision(task_status="completed", next_agent=None, handoff=""),
+        }
+        runs = {}
+        note = "The project folder is up to date with GitHub: branch main, commit abc1234 first."
+        with patch("agents.runner.agent_runner.WORK_ROOT", self.root), \
+                patch("agents.runner.agent_runner.create_model"), \
+                patch("agents.runner.agent_runner.create_deep_agent", return_value=agent) as create, \
+                patch("agents.isolation.sandbox.Sandbox.start"), patch("agents.isolation.sandbox.Sandbox.stop"), \
+                patch("agents.runner.agent_runner.get_usage_metadata_callback") as callback, \
+                patch("agents.runner.agent_runner.pull_from_github") as pull, \
+                patch("agents.runner.agent_runner.sync_project", return_value=note) as sync:
+            callback.return_value.__enter__.return_value.usage_metadata = {}
+            for name, step in [("assistant", lambda: runner.run_assistant(context, "Record it")),
+                               ("architect", lambda: runner.run_architect(context, "Plan it")),
+                               ("developer", lambda: runner.run_developer(context))]:
+                step()
+                runs[name] = {
+                    "configuration": create.call_args.kwargs,
+                    "message": agent.invoke.call_args.args[0]["messages"][0]["content"],
+                    "branch": sync.call_args.args[2],
+                }
+        self.assertEqual(pull.call_count, 3)
+        return runs, note
+
+    def test_every_agent_of_a_github_project_starts_from_githubs_latest_code(self):
+        runs, note = self.run_github_agents("prj003", review_branches=False)
+        for name, run in runs.items():
+            with self.subTest(agent=name):
+                self.assertTrue(run["message"].startswith(note + "\n\n"))
+                self.assertEqual(run["branch"], "")
+                tools = {tool.name for tool in run["configuration"]["tools"]}
+                # Only the developer pulls and pushes itself.
+                self.assertEqual("git_push" in tools, name == "developer")
+        self.assertIn("This project's review branch is ``.", runs["developer"]["configuration"]["system_prompt"])
+
+    def test_every_agent_of_a_review_branch_project_sees_the_review_branch(self):
+        runs, _ = self.run_github_agents("prj004", review_branches=True)
+        branch = ProjectManager("alice", work_root=self.root).find_project("prj004")["branch"]
+        self.assertEqual(branch, "agent-add-post")
+        self.assertEqual({run["branch"] for run in runs.values()}, {branch})
+        system_prompt = runs["developer"]["configuration"]["system_prompt"]
+        self.assertIn(f"This project's review branch is `{branch}`.", system_prompt)
+        self.assertNotIn("{project_branch}", system_prompt)
+
     def test_role_prompts_render_explicit_artifact_paths(self):
         for prompt in [prompt_assistant, prompt_architect, prompt_developer]:
             with self.subTest(prompt=prompt[:30]):

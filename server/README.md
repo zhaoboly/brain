@@ -29,10 +29,30 @@ and `artifacts` is reserved. Projects are saved per user in
 `<WORK_ROOT>/<user_id>/artifacts/projects_artifact.json`; a project's description is
 its first task's requirement.
 
+The dialog asks where the agents push: **The main branch** (the default) or **Review branches**.
+Review branches are branches that Brain names after the requirement that starts each one, such as
+`agent-add-dark-mode-toggle` (`-2` and so on when GitHub has that name already), so you review and
+merge the agents' work with pull requests (`agents/github/review_branches.py`). A project keeps one review branch until it
+is gone from GitHub: merged (GitHub deletes the branch of a merged pull request when
+"Automatically delete head branches" is on) or deleted. The next developer task then gets a new
+one, which starts from the latest default branch. The server picks the branch, and `git_push`
+refuses any other. If the branch is merged or deleted while a task works on it, that task's push
+goes to the next branch, so no work is lost. Merge while the project is idle, or a squash merge's
+commits show up again in the next pull request. The project card shows the current branch with an
+**Open pull request** link. The option is set when the project is created and can't be changed.
+
 **Submit Task** queues the requirement for the `assistant` agent. The server sets the
 task's `user_id` (from `current_user`) and `working_dir` (`<user_id>/<project_id>` under
 WORK_ROOT); values sent by the client are ignored. Agents hand the task on to each other
 (assistant, architect, developer), keeping its user and project.
+
+Before each agent step, the server updates the project folder from GitHub
+(`agents/github/project_sync.py`), so every agent sees the latest code: it clones a new project,
+checks out the current review branch or fast-forwards the checked-out branch, and starts the
+agent's prompt with the branch and commit. It never discards work: with uncommitted changes, or a
+branch that diverged from GitHub's, it leaves the folder as it is and tells the agent. If GitHub
+can't be reached, the agent works on the code from the last update; a step whose folder has no
+code at all fails, and its **Retry** button runs it again.
 
 WORK_ROOT is `workspace/` in the project root unless the `WORK_ROOT` environment
 variable is set; docker-compose mounts it at the same path inside the container.

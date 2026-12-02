@@ -4,6 +4,8 @@ Each GitHub project has a mirror: a bare repository owned by the server, outside
 (workspace/<user>/artifacts/git/<project>.git). The sandbox sees it read-only.
 - git_pull: the server fetches GitHub into the mirror; the agent then clones or pulls from the mirror.
 - git_push: the server fetches the agent's branch into the mirror, then pushes the mirror to GitHub.
+  A project with review branches pushes only its current review branch
+  (agents/github/review_branches.py), so the user merges the agents' work through pull requests.
 
 The server never runs git inside the agent's repository, whose config and hooks the agent controls
 (core.fsmonitor, hooks and credential helpers there would run in the server, next to the keys).
@@ -26,6 +28,12 @@ BRANCH_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]*")
 
 class GitMirrorError(Exception):
     pass
+
+
+def valid_branch_name(name: str) -> bool:
+    """A plain branch name, such as "main" or "agent/work" (a strict subset of what git allows)."""
+    return (len(name) <= 100 and BRANCH_NAME.fullmatch(name) is not None and ".." not in name
+            and "//" not in name and not name.endswith(("/", ".", ".lock")))
 
 
 def mirror_path(work_root: Path, user_id: str, project_id: str) -> Path:
@@ -69,21 +77,30 @@ def current_branch(project_dir: Path) -> str:
         raise GitMirrorError("The project has no git repository: clone it from the mirror first.")
     reference = head.read_text(encoding="utf-8").strip()
     branch = reference.removeprefix("ref: refs/heads/")
-    if branch == reference or not BRANCH_NAME.fullmatch(branch) or ".." in branch:
+    if branch == reference or not valid_branch_name(branch):
         raise GitMirrorError("Check out a branch before pushing (HEAD is detached or unusual).")
     return branch
+
+
+def branch_exists(mirror: Path, branch: str) -> bool:
+    """Whether GitHub had the branch at the mirror's last pull."""
+    return bool(git("-C", str(mirror), "for-each-ref", "--format=%(refname)", f"refs/heads/{branch}"))
 
 
 def push_to_github(project_dir: Path, url: str, mirror: Path) -> str:
     """Push the agent's current branch to GitHub through the mirror. Never forces."""
     branch = current_branch(project_dir)
     pull_from_github(url, mirror)
-    reference = f"refs/heads/{branch}:refs/heads/{branch}"
+    return push_branch(project_dir, url, mirror, branch, branch)
+
+
+def push_branch(project_dir: Path, url: str, mirror: Path, branch: str, github_branch: str) -> str:
+    """Push the agent's branch to GitHub's github_branch, through a mirror that was just pulled."""
     try:
         # Without "+", git refuses a branch that does not build on GitHub's: no force-push.
         git("-C", str(mirror), "-c", f"safe.directory={project_dir}", "fetch", "--no-tags",
-            str(project_dir), reference)
+            str(project_dir), f"refs/heads/{branch}:refs/heads/{github_branch}")
     except GitMirrorError as error:
-        raise GitMirrorError(f"Cannot push {branch}: it does not build on GitHub's {branch} "
+        raise GitMirrorError(f"Cannot push {branch}: it does not build on GitHub's {github_branch} "
                              f"(pull and merge first, or ask the user).\n{error}") from error
-    return git("-C", str(mirror), "push", github_url(url), reference)
+    return git("-C", str(mirror), "push", github_url(url), f"refs/heads/{github_branch}:refs/heads/{github_branch}")

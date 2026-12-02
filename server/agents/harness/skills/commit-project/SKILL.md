@@ -1,6 +1,6 @@
 ---
 name: commit-project
-description: Sync a GitHub-type project with its remote before a task, and commit/push or discard after it.
+description: Work on the branch Brain checked out for a GitHub project, and commit/push or discard after the task.
 ---
 
 # Commit project
@@ -14,16 +14,23 @@ read-only repository at `{git_mirror}`:
 - The `git_push` tool pushes your current branch to GitHub.
 In git commands, use the mirror's path, not `{project_url}`.
 
+This project's review branch is `{project_branch}`. If that value is empty, work on the branch
+that the clone checks out (the repository's default branch). Otherwise Brain chose that branch for
+this task: do all work on it. `git_push` pushes only to it and refuses any other branch. Do not
+create, commit to or push another branch. The user merges the review branch with a pull request.
+
 ## Before you change any file
 
-- Call `git_pull`.
-- If the project root has no `.git` folder yet, run `git clone {git_mirror} .` so you start from the
-  remote's current state. A clone of an empty repository produces an empty working tree; that
-  is expected for a brand-new project.
-- If `.git` already exists, run `git pull --ff-only {git_mirror} "$(git branch --show-current)"` so you
-  build on the latest pushed commit. If the mirror has no commits yet (a new repository), skip this.
-  If this is not a fast-forward, stop and report it as a blocker instead of merging, rebasing, or
-  force-pulling.
+Brain has already updated the project folder from GitHub for this task, and checked out the branch
+to work on: the first line of your task says the branch and commit, or why it could not update the
+folder. Do not clone, pull, or switch branches yourself.
+- If that line says the folder has uncommitted changes, or that the branch diverged from GitHub's,
+  stop and report it as a blocker. Do not discard or merge them.
+- If that line says Brain could not reach GitHub, you may continue: the folder has the commits that
+  Brain fetched before.
+- If you need GitHub's latest commits again during the task, call `git_pull`, then run
+  `git merge --ff-only` with the branch fetched from `{git_mirror}`. If this is not a fast-forward,
+  report it as a blocker instead of merging, rebasing, or force-pulling.
 
 ## When you finish the task, by its final status
 

@@ -56,6 +56,23 @@ textarea { min-height: 270px; resize: vertical; }
 #new-project svg { width: 16px; height: 16px; flex: none; }
 input[type="radio"] { width: auto; }
 #new-project-form .actions { margin-top: 32px; }
+.push-options { margin: 16px 0 0; padding: 0; border: 0; display: grid; gap: 8px; }
+.push-options legend { padding: 0; margin-bottom: 8px; font-weight: 600; }
+.choice-row { position: relative; display: flex; align-items: center; gap: 6px; }
+.choice-label { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 400; }
+.choice-label input { margin: 0; }
+/* An info icon whose tooltip shows on hover and keyboard focus, below the row, as wide as the dialog. */
+.info-tip { display: inline-flex; color: var(--muted); cursor: help; border-radius: 50%; }
+.info-tip:hover, .info-tip:focus-visible { color: var(--accent); outline: none; }
+.info-tip:focus-visible { box-shadow: 0 0 0 3px rgb(47 111 237 / 20%); }
+.tooltip { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 1; padding: 8px 10px;
+           border-radius: 6px; background: var(--text); color: #fff; font-size: 13px; font-weight: 400;
+           line-height: 1.45; box-shadow: 0 4px 12px rgb(16 24 40 / 18%); visibility: hidden; opacity: 0;
+           transition: opacity .12s; }
+.tooltip code { color: #fff; }
+.info-tip:hover .tooltip, .info-tip:focus .tooltip { visibility: visible; opacity: 1; }
+.project-branch { display: block; margin-top: 6px; color: var(--muted); overflow-wrap: anywhere; }
+.project-branch a { color: var(--accent); font-weight: 600; margin-left: 6px; }
 .project-description { margin: 0 0 14px; color: var(--muted); }
 summary { cursor: pointer; list-style: none; display: flex; align-items: center;
           justify-content: space-between; gap: 8px; }

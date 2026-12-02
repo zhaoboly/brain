@@ -34,6 +34,8 @@ flowchart LR
 ## Features
 
 - **Projects** in your GitHub repositories. Brain checks it can push before it creates one.
+  With **review branches**, the agents push to a new branch for you to merge with a pull request,
+  not to your default branch.
 - **Tasks**: submit a requirement in plain language and follow each agent step in the task list.
 - **Schedules**: run a requirement every 10, 15 or 30 minutes, hourly, daily or weekly.
 - **Run server**: start a project's Docker Compose stack and open it at `http://localhost:<port>/`.

@@ -71,6 +71,7 @@
           <button type="button" id="cancel-description" class="secondary small-button">Cancel</button>
         </div>
         <small id="project-description-error" class="project-description-error" role="alert"></small>
+        <small id="project-branch" class="project-branch" hidden></small>
       </div>
       <div class="project-controls">
         <button type="button" id="run-server" disabled>Run server</button>
@@ -197,6 +198,32 @@
     <h2 id="new-project-title">New project</h2>
     <label for="github-project-url">GitHub project URL</label>
     <input id="github-project-url" type="url" required placeholder="https://github.com/org/repo.git">
+    <!-- Where the agents push: the main branch (the default), or review branches. The info icon is
+         outside the label, so clicking it doesn't select the option. Its tooltip shows on hover and
+         keyboard focus; screen readers read the same text with the option. -->
+    <fieldset class="push-options">
+      <legend>Agents push to</legend>
+      <label class="choice-label">
+        <input type="radio" name="push-to" value="main" checked>
+        The main branch
+      </label>
+      <div class="choice-row">
+        <label class="choice-label">
+          <input id="github-project-review-branches" type="radio" name="push-to" value="review"
+                 aria-describedby="review-branches-tip">
+          Review branches
+        </label>
+        <span class="info-tip" tabindex="0" aria-label="About review branches">
+          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="currentColor">
+            <path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm6.5-.25A.75.75 0 0 1 7.25 7h1a.75.75 0 0 1 .75.75v2.75h.25a.75.75 0 0 1 0 1.5h-2a.75.75 0 0 1 0-1.5h.25v-2h-.25a.75.75 0 0 1-.75-.75ZM8 6a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"/>
+          </svg>
+          <span id="review-branches-tip" class="tooltip" role="tooltip">The agents push to a branch named
+            after the requirement, such as <code>agent-add-dark-mode-toggle</code>, and you merge it with
+            a pull request. After you merge or delete it, the next task starts a new one. This can't be
+            changed later.</span>
+        </span>
+      </div>
+    </fieldset>
     <p id="new-project-error" role="alert" hidden></p>
     <div class="actions">
       <button type="submit" id="confirm-new-project">Create</button>

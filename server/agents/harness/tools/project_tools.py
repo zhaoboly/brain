@@ -24,6 +24,7 @@ from agents.isolation.sandbox import Sandbox, SandboxError
 
 if TYPE_CHECKING:
     from agents.deployments.deployment_manager import DeploymentManager
+    from agents.github.review_branches import ReviewBranches
 
 
 # A first `docker compose up --build` can download and build for many minutes.
@@ -42,6 +43,8 @@ class ProjectTarget:
     event_loop: asyncio.AbstractEventLoop | None = None
     github_url: str | None = None
     git_mirror: Path | None = None
+    # For a project with review branches, git_push pushes only to its current one.
+    review_branches: ReviewBranches | None = None
 
 
 def shorten(text: str) -> str:
@@ -156,7 +159,11 @@ def git_tools(target: ProjectTarget) -> list[BaseTool]:
         """Push the current branch's commits to GitHub. It never force-pushes: if GitHub has commits
         that the branch does not include, it fails and says so."""
         try:
-            return shorten(push_to_github(target.project_dir, target.github_url, target.git_mirror) or "Pushed.")
+            if target.review_branches:
+                pushed = target.review_branches.push(target.project_dir)
+            else:
+                pushed = push_to_github(target.project_dir, target.github_url, target.git_mirror)
+            return shorten(pushed or "Pushed.")
         except GitMirrorError as error:
             return shorten(f"git_push failed: {error}")
 

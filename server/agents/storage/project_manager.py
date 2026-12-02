@@ -31,9 +31,12 @@ class ProjectManager:
         with self.lock:
             return self.read_projects()["projects"]
 
-    def add_project(self, project_id: str, description: str, type: str, url: str | None) -> None:
+    def add_project(self, project_id: str, description: str, type: str, url: str | None,
+                    review_branches: bool = False) -> None:
         """Add a new project, or backfill an existing one's description once its first task runs.
-        A known project keeps its existing description (once set), type, and url."""
+        A known project keeps its existing description (once set), type, url and review_branches.
+        With review_branches, its agents push to review branches that Brain names
+        (agents/github/review_branches.py), not to the repository's default branch."""
         with self.lock:
             artifact = self.read_projects()
             existing = next((project for project in artifact["projects"]
@@ -43,11 +46,29 @@ class ProjectManager:
                     existing["description"] = shorten(description)
                     self.write_projects(artifact)
                 return
-            artifact["projects"].append({
-                "project_id": project_id, "description": shorten(description), "type": type, "url": url,
-            })
+            project = {"project_id": project_id, "description": shorten(description), "type": type, "url": url}
+            if review_branches:
+                project["review_branches"] = True
+            artifact["projects"].append(project)
             artifact["projects"].sort(key=lambda project: project["project_id"])
             self.write_projects(artifact)
+
+    def find_project(self, project_id: str) -> dict | None:
+        with self.lock:
+            return next((project for project in self.read_projects()["projects"]
+                         if project["project_id"] == project_id), None)
+
+    def update_project(self, project_id: str, **fields) -> dict:
+        """Set fields of a project's record and return it. Raises KeyError if there is no such project."""
+        with self.lock:
+            artifact = self.read_projects()
+            project = next((project for project in artifact["projects"]
+                            if project["project_id"] == project_id), None)
+            if project is None:
+                raise KeyError(project_id)
+            project.update(fields)
+            self.write_projects(artifact)
+            return project
 
     def set_description(self, project_id: str, description: str) -> dict:
         """Change a project's description (from the dashboard) and return the project.

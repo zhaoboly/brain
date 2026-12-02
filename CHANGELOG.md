@@ -6,6 +6,18 @@ All notable changes to Brain are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- The assistant and the architect now see the project's latest code. Before every agent step, Brain
+  updates the project folder from GitHub. Before, only the developer cloned or pulled, so for a
+  project created from a repository that already had code, the architect found an empty folder and
+  blocked the requirement.
+
+### Added
+- Review branches, an option in the New Project dialog: the agents push to a branch named after
+  the requirement, such as `agent-add-dark-mode-toggle`, and you merge it with a pull request. After it is merged or
+  deleted, the next task starts a new branch from the default branch. The server refuses a push to
+  any other branch, and the project card links to GitHub to open the pull request.
+
 ## [0.1.0] - 2026-11-29
 
 The first public release.

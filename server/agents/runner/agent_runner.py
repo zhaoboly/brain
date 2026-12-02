@@ -19,7 +19,10 @@ from agents.storage.cost_manager import CostManager
 from agents.tasks.task_context import TaskContext
 from agents.storage.artifact_paths import user_artifacts_dir
 from agents.runner.handoff import AgentName, Decision, handoff_rules
-from agents.github.git_mirror import mirror_path
+from agents.github.git_mirror import GitMirrorError, mirror_path, pull_from_github
+from agents.github.project_sync import sync_project
+from agents.github.review_branches import ReviewBranches
+from agents.storage.project_manager import ProjectManager
 from agents.harness.tools.project_tools import ProjectTarget, project_tools
 from agents.isolation.sandbox import Sandbox
 from agents.runner.prompt_texts import ARTIFACT_PATH_INSTRUCTIONS, prompt_architect, prompt_developer, STEP_PROMPT, prompt_assistant, rules_coding
@@ -92,8 +95,12 @@ class AgentRunner:
         *,
         user_id: str,
         github_url: str | None = None,
+        review_branches: ReviewBranches | None = None,
+        git_tools: bool = False,
     ) -> Decision:
-        """Run the agent in work_dir. Returns its handoff decision."""
+        """Run the agent in work_dir. Returns its handoff decision.
+        For a GitHub project (github_url), the folder is first brought up to date with GitHub, for every
+        agent; only with git_tools (the developer) can the agent pull and push itself."""
         # Each invocation has its own user; AgentRunner is shared by worker threads.
         cost_manager = CostManager(user_id, work_root=WORK_ROOT)
         # A local variable, not self.work_path: several threads may share this object.
@@ -110,14 +117,25 @@ class AgentRunner:
 
         # The GitHub mirror is the only way the sandbox reaches GitHub (agents/github/git_mirror.py).
         git_mirror = mirror_path(WORK_ROOT, user_id, work_path.name) if github_url else None
-        system_prompt = system_prompt.replace("{git_mirror}", str(git_mirror or ""))
+        pull_problem = self.pull_mirror(github_url, git_mirror) if github_url else None
+        # Chosen after the pull, which shows whether the last review branch was merged.
+        branch = review_branches.current() if review_branches else ""
+        system_prompt = (
+            system_prompt
+            .replace("{git_mirror}", str(git_mirror or ""))
+            .replace("{project_branch}", branch)
+        )
 
         # The agent's shell commands run in a sandbox container (agents/isolation/sandbox.py).
         with Sandbox(user_id, work_path, state_path, git_mirror) as sandbox:
+            if github_url:
+                # The agent's prompt starts with the result, such as the branch and commit it sees.
+                user_prompt = sync_project(sandbox, git_mirror, branch, pull_problem) + "\n\n" + user_prompt
             target = ProjectTarget(
                 user_id=user_id, project_id=work_path.name, project_dir=work_path, sandbox=sandbox,
                 deployments=self.deployments, event_loop=self.event_loop,
-                github_url=github_url, git_mirror=git_mirror,
+                github_url=github_url if git_tools else None, git_mirror=git_mirror if git_tools else None,
+                review_branches=review_branches if git_tools else None,
             )
             deep_agent = create_deep_agent(
                 model=create_model(model_name),
@@ -130,6 +148,16 @@ class AgentRunner:
                 response_format=Decision,
             )
             return self.invoke(deep_agent, agentName, cost_manager, user_prompt, work_path)
+
+    @staticmethod
+    def pull_mirror(github_url: str, git_mirror: Path) -> str | None:
+        """Update the project's mirror from GitHub. Returns the problem if GitHub can't be reached."""
+        try:
+            pull_from_github(github_url, git_mirror)
+            return None
+        except GitMirrorError as error:
+            logger.warning("Could not update the mirror of %s from GitHub: %s", git_mirror.name, error)
+            return str(error).splitlines()[-1] if str(error) else "git failed"
 
     def invoke(self, deep_agent, agentName: AgentName, cost_manager: CostManager,
                user_prompt: str, work_path: Path) -> Decision:
@@ -159,6 +187,7 @@ class AgentRunner:
     def run_architect(self, context: TaskContext, prompt: str) -> Decision:
         return self.run(
             "architect", context.working_dir, agent_model_name(), prompt_architect, prompt, user_id=context.user_id,
+            **self.github_project(context),
         )
 
     def run_developer(self, context: TaskContext, prompt: str | None = None) -> Decision:
@@ -177,8 +206,26 @@ class AgentRunner:
                 task=prompt or "Select and complete the single most important eligible task from the architect artifact at the path supplied in the system prompt, following prompt_developer's rules.",
             ),
             user_id=context.user_id,
-            github_url=context.url if context.type == "github" else None,
+            git_tools=True,
+            **self.github_project(context),
         )
+
+    def github_project(self, context: TaskContext) -> dict:
+        """run()'s arguments for a GitHub project: its URL and its review branches, if any."""
+        if context.type != "github" or not context.url:
+            return {}
+        return {"github_url": context.url, "review_branches": self.review_branches(context)}
+
+    def review_branches(self, context: TaskContext) -> ReviewBranches | None:
+        """The project's review branches, if it was created with them (agents/github/review_branches.py)."""
+        if context.type != "github" or not context.url:
+            return None
+        projects = ProjectManager(context.user_id, work_root=WORK_ROOT)
+        project = projects.find_project(context.project_id)
+        if not project or not project.get("review_branches"):
+            return None
+        mirror = mirror_path(WORK_ROOT, context.user_id, context.project_id)
+        return ReviewBranches(projects, context.project_id, context.url, mirror, context.requirement)
 
     def run_assistant(self, context: TaskContext, prompt: str) -> Decision:
         return self.run(
@@ -188,4 +235,5 @@ class AgentRunner:
             prompt_assistant,
             prompt,
             user_id=context.user_id,
+            **self.github_project(context),
         )

@@ -45,6 +45,9 @@ class NewProjectRequest(BaseModel):
     project_id: str = Field(min_length=1)
     type: str
     url: str
+    # The agents push to review branches that Brain names, and the user merges them with pull
+    # requests (agents/github/review_branches.py). False: they push the default branch.
+    review_branches: bool = False
 
     @field_validator("project_id")
     @classmethod
@@ -105,8 +108,8 @@ async def create_project(body: NewProjectRequest, user_id: str = Depends(current
             await check_push_access(body.url)
         except GitHubAccessError as error:
             raise HTTPException(error.status, str(error)) from error
-    projects.add_project(body.project_id, "", body.type, body.url)
-    return {"project_id": body.project_id, "description": "", "type": body.type, "url": body.url}
+    projects.add_project(body.project_id, "", body.type, body.url, body.review_branches)
+    return find_project(user_id, body.project_id)
 
 
 @router.post("", status_code=202)

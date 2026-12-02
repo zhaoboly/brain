@@ -216,6 +216,25 @@ class TaskApiTests(unittest.IsolatedAsyncioTestCase):
                 "project_id": "todo", "type": project_type, "url": "https://github.com/org/todo.git"})
             self.assertEqual(response.status_code, 422)
 
+    async def test_a_project_can_use_review_branches(self):
+        url = "https://github.com/org/brain.git"
+        with patch("controller.task_controller.check_push_access", new_callable=AsyncMock):
+            response = await self.client.post("/tasks/projects", json={
+                "project_id": "brain", "type": "github", "url": url, "review_branches": True})
+            self.assertEqual(response.status_code, 201)
+            self.assertEqual(response.json(), {"project_id": "brain", "description": "", "type": "github",
+                                               "url": url, "review_branches": True})
+            # Without the option, the agents push the default branch, as before.
+            other = await self.client.post("/tasks/projects", json={
+                "project_id": "blog", "type": "github", "url": "https://github.com/org/blog.git"})
+            self.assertNotIn("review_branches", other.json())
+        # A description edit keeps the branch state.
+        ProjectManager("admin").update_project("brain", branch="agent-add-test", branch_pushed=True)
+        await self.client.patch("/tasks/projects/brain", json={"description": "Brain"})
+        project = (await self.client.get("/tasks/projects")).json()[1]
+        self.assertEqual((project["branch"], project["branch_pushed"], project["description"]),
+                         ("agent-add-test", True, "Brain"))
+
     async def test_a_project_needs_a_repository_url(self):
         with patch("controller.task_controller.check_push_access", new_callable=AsyncMock) as check:
             response = await self.client.post("/tasks/projects", json={"project_id": "repo", "type": "github"})
