@@ -6,7 +6,9 @@ check it, and commit it. You can run the result with one click, and schedule rec
 work, such as "add a new blog post every morning".
 
 Brain runs on your own machine, with your own API keys. It has no database or separate frontend:
-one FastAPI server (`server/`) serves the dashboard and runs the agents.
+one FastAPI server (`server/`) serves the dashboard and runs the agents. The server needs outbound
+internet access to call the configured model provider and GitHub; this is separate from the network
+restrictions on deployed project services below.
 
 ## How a task flows
 
@@ -23,13 +25,16 @@ flowchart LR
 - The agents keep their records in the project's artifact files: requirements, the plan, and a
   log for each task. A blocked or failed task's **Details** button on the dashboard shows why it
   stopped.
-- Each project builds, runs and tests in its own containers, from its own Dockerfile, so it can
-  use any language or framework.
-- **Projects have no internet access while they run** (see [Safety](#safety)): only the image build
-  can download. So Brain builds web applications that work on their own, such as a blog, a to-do
-  list or a dashboard over their own data. It turns down a requirement that needs an outside service
-  while the project runs, such as a weather or AI API, sending email, or signing in with GitHub, and
-  the task's **Details** say why.
+- Each agent step runs in its own sandbox container. Project images are built and project services
+  run in containers defined by the project's Docker Compose file, so the project can use its own
+  language and framework.
+- **Agent sandboxes can reach the public internet**, for example to download dependencies, but their
+  firewall blocks private addresses such as Brain, the host and unrelated containers. **Deployed
+  project services have no internet access while they run**; their image builds can download
+  dependencies. See [Safety](#safety). Brain can therefore build self-contained web applications,
+  such as a blog, a to-do list or a dashboard over their own data, but not a project that needs an
+  outside service at runtime, such as a weather or AI API, sending email, or signing in with GitHub.
+  The task's **Details** say why when an agent cannot fulfill such a requirement.
 
 ## Features
 
@@ -37,7 +42,9 @@ flowchart LR
   With **review branches**, the agents push to a new branch for you to merge with a pull request,
   not to your default branch.
 - **Tasks**: submit a requirement in plain language and follow each agent step in the task list.
-- **Schedules**: run a requirement every 10, 15 or 30 minutes, hourly, daily or weekly.
+- **Schedules**: run a requirement every 10, 15 or 30 minutes, hourly, daily or weekly. Each run
+  starts with the assistant agent and uses model tokens; missed runs while Brain is stopped are
+  combined into one task when it starts again.
 - **Run server**: start a project's Docker Compose stack and open it at `http://localhost:<port>/`.
 - **Settings**: enter your API keys and GitHub login in the browser.
 - **Costs**: each agent run's token usage is recorded per user.
@@ -87,18 +94,23 @@ Brain's agents run shell commands and Docker, so it is built to contain them:
 
 - **Localhost only:** Brain has no login. It is published on `127.0.0.1` only, and rejects other
   host names and cross-site requests (`server/main.py`).
-- **Sandboxes:** each agent run works in its own container, with only its project's folder. It has
-  no API keys and no Docker access (`server/agents/isolation/`).
-- **Sandbox firewall:** a sandbox can reach the internet, but no private address: not Brain's
-  server, not your machine, not other containers. Only its own project's services are opened when
-  it starts them. So an agent that follows instructions hidden in a web page cannot use Brain's
-  API (`server/agents/harness/sandbox/firewall.sh`).
+- **Sandboxes:** each agent run's shell works in its own container, with the project's folder and
+  workflow artifacts (and a read-only GitHub mirror for GitHub projects). It has no API keys or
+  Docker socket; Compose operations are mediated by Brain (`server/agents/isolation/`).
+- **Sandbox firewall:** a sandbox can reach the public internet, but its firewall blocks private
+  addresses: not Brain's server, your machine, or unrelated containers. It can reach its own
+  project's services when needed. This prevents an agent following instructions hidden in a web
+  page from using Brain's API (`server/agents/harness/sandbox/firewall.sh`).
+- **Project runtime network:** deployed project services run on isolated networks with no route to
+  the host or internet. Brain's preview relay exposes the web service on localhost, and image builds
+  retain network access for downloading dependencies (`server/agents/deployments/`). This runtime
+  restriction does not apply to Brain's server integrations or to the separate agent sandbox.
 - **Keys stay with the server:** agents and projects never get the API keys or the GitHub token.
   The server pushes to GitHub for them, through a mirror they can only read
   (`server/agents/github/git_mirror.py`). The settings page never sends saved keys to the browser.
-- **Compose policy:** before a project runs, its compose file is rejected if it reaches outside the
-  project folder: host mounts, privileged mode, host namespaces, or files outside the project
-  (`server/agents/deployments/compose_policy.py`).
+- **Compose policy:** before a project runs, its compose file is checked for privileges, devices,
+  host or container namespace sharing, external networks or volumes, host-network builds, and mounts,
+  build contexts or files outside the project folder (`server/agents/deployments/compose_policy.py`).
 
 The Brain server itself controls your Docker (it mounts `/var/run/docker.sock`) to run the
 sandboxes and projects. Run Brain only on a machine where that is acceptable.
