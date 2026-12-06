@@ -24,8 +24,8 @@ create, commit to or push another branch. The user merges the review branch with
 Brain has already updated the project folder from GitHub for this task, and checked out the branch
 to work on: the first line of your task says the branch and commit, or why it could not update the
 folder. Do not clone, pull, or switch branches yourself.
-- If that line says the folder has uncommitted changes, or that the branch diverged from GitHub's,
-  stop and report it as a blocker. Do not discard or merge them.
+- If that line says the branch diverged from GitHub's, stop and report it as a blocker. Do not
+  merge or discard anything.
 - If that line says Brain could not reach GitHub, you may continue: the folder has the commits that
   Brain fetched before.
 - If you need GitHub's latest commits again during the task, call `git_pull`, then run

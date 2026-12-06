@@ -58,7 +58,7 @@ CONNECTION_ERRORS = (openai.APIConnectionError, anthropic.APIConnectionError, Mo
 # Added before the prompt of a task that runs again after a server restart or a lost connection.
 INTERRUPTED_NOTE = (
     "The previous attempt at this step was interrupted (a server restart or a lost connection to the "
-    "model). Resume it: check the current files before you continue."
+    "model). Its uncommitted changes were discarded: start the step over."
 )
 
 # The AgentRunner method that runs each agent.

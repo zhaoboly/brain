@@ -78,12 +78,23 @@ class ProjectSyncTests(unittest.TestCase):
         self.assertIn("theirs.md", self.sync())
         self.assertEqual(self.log(), ["theirs.md", "README.md"])
 
-    def test_uncommitted_changes_and_diverged_branches_are_never_discarded(self):
+    def test_an_interrupted_steps_uncommitted_changes_are_discarded(self):
+        self.push_from_seed("README.md")
+        self.sync()
+        (self.project / "README.md").write_text("changed")
+        (self.project / "draft.md").write_text("draft")
+        self.push_from_seed("theirs.md")
+        note = self.sync()
+        self.assertIn("were discarded", note)
+        self.assertIn("up to date with GitHub", note)
+        self.assertEqual((self.project / "README.md").read_text(), "README.md")
+        self.assertFalse((self.project / "draft.md").exists())
+        self.assertEqual(self.log(), ["theirs.md", "README.md"])
+
+    def test_commits_and_diverged_branches_are_never_discarded(self):
         self.push_from_seed("README.md")
         self.sync()
         (self.project / "draft.md").write_text("draft")
-        self.assertIn("uncommitted changes", self.sync())
-        self.assertTrue((self.project / "draft.md").is_file())
         git("add", "draft.md", cwd=self.project)
         git("commit", "-m", "draft.md", cwd=self.project)
         # A commit that GitHub doesn't have yet is kept, and the folder still counts as up to date.

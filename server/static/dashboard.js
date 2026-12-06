@@ -502,33 +502,7 @@ function statusCell(task) {
     button.addEventListener("click", () => showTaskDetails(task));
     td.append(" ", button);
   }
-  if (task.status === "failed") td.append(" ", retryButton(task));
   return td;
-}
-
-// Puts a failed task back into the queue. It runs again as the same task.
-function retryButton(task) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "secondary details-button";
-  button.textContent = "Retry";
-  button.setAttribute("aria-label", "Retry failed task " + task.id.slice(0, 8));
-  button.addEventListener("click", async () => {
-    button.disabled = true;
-    button.textContent = "Retrying…";
-    try {
-      await apiFetch("/tasks/" + encodeURIComponent(task.id) + "/retry", { method: "POST" });
-      loadTasks();
-    } catch (error) {
-      button.disabled = false;
-      button.textContent = "Retry";
-      const message = document.createElement("small");
-      message.className = "retry-error";
-      message.textContent = " Could not retry: " + error.message;
-      button.after(message);
-    }
-  });
-  return button;
 }
 
 function cell(text, className) {
@@ -683,6 +657,36 @@ const taskDetails = document.getElementById("task-details");
 const taskDetailsBody = document.getElementById("task-details-body");
 let taskDetailsRequest = 0;
 
+// A failed task's details dialog has a Retry button: it puts the task back into the queue, where it
+// runs again as the same task.
+const taskDetailsRetry = document.getElementById("task-details-retry");
+const taskDetailsRetryError = document.getElementById("task-details-retry-error");
+let taskDetailsTask = null;
+
+function resetRetryButton(task) {
+  taskDetailsRetry.hidden = task.status !== "failed";
+  taskDetailsRetry.disabled = false;
+  taskDetailsRetry.textContent = "Retry";
+  taskDetailsRetryError.hidden = true;
+}
+
+taskDetailsRetry.addEventListener("click", async () => {
+  const task = taskDetailsTask;
+  taskDetailsRetry.disabled = true;
+  taskDetailsRetry.textContent = "Retrying…";
+  taskDetailsRetryError.hidden = true;
+  try {
+    await apiFetch("/tasks/" + encodeURIComponent(task.id) + "/retry", { method: "POST" });
+    taskDetails.close();
+    loadTasks();
+  } catch (error) {
+    taskDetailsRetry.disabled = false;
+    taskDetailsRetry.textContent = "Retry";
+    taskDetailsRetryError.textContent = "Could not retry: " + error.message;
+    taskDetailsRetryError.hidden = false;
+  }
+});
+
 function detailsSection(title, children) {
   const section = document.createElement("section");
   section.className = "details-section";
@@ -721,6 +725,8 @@ async function showTaskDetails(task) {
   document.getElementById("task-details-summary").textContent =
     task.agent + " · " + task.context.project_id;
   taskDetailsBody.replaceChildren(preformatted("Loading…"));
+  taskDetailsTask = task;
+  resetRetryButton(task);
   taskDetails.showModal();
   try {
     const response = await apiFetch("/tasks/" + encodeURIComponent(task.id) + "/details");
@@ -772,9 +778,9 @@ async function loadTasks() {
         cell(task.created_at ? new Date(task.created_at).toLocaleString("en-CA", {
           timeZone: serverTimeZone, hourCycle: "h23",
         }) : "—"),
-        statusCell(task),
-        cell(task.agent),
         cell(task.context.project_id),
+        cell(task.agent),
+        statusCell(task),
       );
       row.append(tokensCell(task));
       const promptRow = document.createElement("tr");

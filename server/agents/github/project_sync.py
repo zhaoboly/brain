@@ -8,8 +8,9 @@ repository's config and hooks, which must not run next to the keys. The script:
 - on a project with review branches, checks out the current one: GitHub's latest commits of it, or
   a new branch from the default branch when GitHub doesn't have it yet;
 - otherwise fast-forwards the checked-out branch to GitHub's.
-It never discards work: with uncommitted changes, or a branch that diverged from GitHub's, it leaves
-the folder as it is and says so. Commits that GitHub doesn't have yet are kept (the next push sends them). The agent's prompt starts with the result.
+Uncommitted changes can only be left by a step that was interrupted before it committed or discarded
+them: they are discarded, so every step starts from committed code. A branch that diverged from
+GitHub's is left as it is, and the result says so. Commits that GitHub doesn't have yet are kept (the next push sends them). The agent's prompt starts with the result.
 """
 
 import shlex
@@ -36,8 +37,9 @@ if ! git ls-remote --exit-code "$M" HEAD > /dev/null 2>&1; then
   exit 0
 fi
 if [ -n "$(git status --porcelain)" ]; then
-  echo "${R}The project folder has uncommitted changes, so it was not updated from GitHub."
-  exit 4
+  git reset -q --hard
+  git clean -fdq
+  echo "${R}Uncommitted changes left by an interrupted step were discarded."
 fi
 if [ -n "$B" ]; then
   if git ls-remote --exit-code --heads "$M" "$B" > /dev/null 2>&1; then
@@ -84,7 +86,7 @@ def sync_project(sandbox: Sandbox, mirror, branch: str | None, pull_problem: str
     outcomes = [line.removeprefix(RESULT_PREFIX) for line in result.output.splitlines()
                 if line.startswith(RESULT_PREFIX)]
     # Without a result line, git failed: its last message says why.
-    outcome = outcomes[-1] if outcomes else f"The update from GitHub failed: {result.output.strip()[-500:]}"
+    outcome = " ".join(outcomes) if outcomes else f"The update from GitHub failed: {result.output.strip()[-500:]}"
     if not (sandbox.project_dir / ".git").is_dir():
         problem = pull_problem or outcome
         raise ProjectSyncError(f"Could not get the project's code from GitHub: {problem}")

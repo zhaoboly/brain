@@ -112,7 +112,7 @@
     <div id="tasks-panel" role="tabpanel" aria-labelledby="tasks-view" tabindex="0">
       <div class="table-wrap">
         <table>
-          <thead><tr><th class="timestamp">Start Time</th><th class="status-column">Status</th><th>Agent</th><th>Project</th><th class="tokens-column">Tokens</th></tr></thead>
+          <thead><tr><th class="timestamp">Start Time</th><th>Project</th><th>Agent</th><th class="status-column">Status</th><th class="tokens-column">Tokens</th></tr></thead>
           <tbody id="tasks"><tr><td colspan="5">Loading…</td></tr></tbody>
         </table>
       </div>
@@ -189,7 +189,11 @@
     <h2 id="task-details-title">Task details</h2>
     <p id="task-details-summary"></p>
     <div id="task-details-body"><p>Loading…</p></div>
-    <div class="actions"><button type="submit" class="secondary">Close</button></div>
+    <div class="actions">
+      <button type="submit" class="secondary">Close</button>
+      <button type="button" id="task-details-retry" hidden>Retry</button>
+      <small id="task-details-retry-error" class="retry-error" hidden></small>
+    </div>
   </form>
 </dialog>
 
