@@ -15,5 +15,5 @@ anthropic==1.17.0
 
 python-dotenv==1.2.4
 croniter==7.0.0
-httpx==0.28.1
+httpx==0.29.0
 websockets==17.4
