@@ -17,6 +17,8 @@ from agents.tasks.task_manager import TaskManager
 from agents.tasks.schedule_manager import ScheduleManager
 from agents.deployments.deployment_manager import DeploymentError, DeploymentManager
 from agents.isolation.sandbox import SandboxError, build_image, remove_leftover_sandboxes
+from agents.runner.agent_runner import WORK_ROOT
+from agents.storage.project_paths import move_project_folders
 from controller.deployment_controller import router as deployment_router
 from controller.settings_controller import router as settings_router
 import logging
@@ -42,6 +44,11 @@ async def start_managers(app: FastAPI):
         await app.state.deploymentManager.remove_leftover_projects()
     except (DeploymentError, ValueError) as error:
         logging.getLogger(__name__).warning("Cannot remove leftover projects: %s", error)
+    # After the projects' containers are removed and before any task starts: no folder is in use.
+    try:
+        move_project_folders(WORK_ROOT)
+    except OSError as error:
+        logging.getLogger(__name__).warning("Cannot move project folders: %s", error)
     app.state.taskManager.start()
     app.state.scheduleManager = ScheduleManager(app.state.taskManager)
     app.state.scheduleManager.start()

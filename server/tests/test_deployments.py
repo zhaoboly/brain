@@ -23,7 +23,7 @@ class DeploymentManagerTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(self.directory.cleanup)
         self.root = Path(self.directory.name)
         self.manager = DeploymentManager(self.root)
-        self.project = self.root / "alice" / "prj003"
+        self.project = self.root / "alice" / "projects" / "prj003"
         self.project.mkdir(parents=True)
         (self.project / "compose.yaml").write_text("services: {}\n")
         self.config = {
@@ -64,6 +64,8 @@ class DeploymentManagerTests(unittest.IsolatedAsyncioTestCase):
         healthy.assert_awaited_once_with(f"{entry['compose_project']}_brain-preview-ingress", PREVIEW_SERVICE, PREVIEW_PORT)
         saved = self.manager.status("alice", "prj003")
         self.assertEqual(saved, entry)
+        # In cache/, which the sandbox never mounts as a whole: the agent cannot change it.
+        self.assertEqual(Path(entry["compose_file"]), self.root / "alice" / "cache" / "prj003.compose.json")
         generated = json.loads(Path(entry["compose_file"]).read_text())
         web = generated["services"]["web"]
         preview = generated["services"][PREVIEW_SERVICE]
@@ -312,7 +314,7 @@ class DeploymentManagerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.manager.status("bob", "other")["port"], 9001)
 
     async def test_concurrent_starts_reserve_different_ports_before_health_checks(self):
-        other_project = self.root / "bob" / "prj003"
+        other_project = self.root / "bob" / "projects" / "prj003"
         other_project.mkdir(parents=True)
         (other_project / "compose.yaml").write_text("services: {}\n")
         first_waiting = asyncio.Event()
@@ -356,7 +358,7 @@ class DeploymentManagerTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_two_projects_of_one_user_deploy_at_the_same_time(self):
         # As on 2026-11-28: test2's long build must not refuse test1's compose_up.
-        other = self.root / "alice" / "prj004"
+        other = self.root / "alice" / "projects" / "prj004"
         other.mkdir(parents=True)
         (other / "compose.yaml").write_text("services: {}\n")
         healthy, first_waiting, release_first = await self.hold_first_health_check()

@@ -13,7 +13,7 @@ from langchain_core.exceptions import ModelConnectionError
 from agents.storage.cost_manager import CostManager, current_task_id
 from agents.runner.handoff import ALLOWED_HANDOFFS, AgentName, Decision
 from agents.runner.agent_runner import WORK_ROOT, AgentRunner
-from agents.storage.artifact_paths import user_artifacts_dir
+from agents.storage.artifact_paths import server_dir, user_artifacts_dir
 from agents.tasks.task_context import TaskContext
 from fastapi import HTTPException
 from time_settings import TIMEZONE
@@ -21,12 +21,10 @@ from time_settings import TIMEZONE
 
 logger = logging.getLogger(__name__)
 
-# Each agent decision is written as one JSON line under WORK_ROOT/artifacts.
+# Each agent decision is written as one JSON line under WORK_ROOT/system.
 step_logger = logging.getLogger("taskmanager")
-LOG_DIR = WORK_ROOT / "artifacts"
 ERROR_LENGTH = 2000
-LOG_DIR.mkdir(parents=True, exist_ok=True)
-step_handler = logging.FileHandler(LOG_DIR / "taskManager.log", encoding="utf-8")
+step_handler = logging.FileHandler(server_dir(WORK_ROOT) / "taskManager.log", encoding="utf-8")
 step_handler.setFormatter(logging.Formatter("%(asctime)s %(message)s"))
 step_logger.addHandler(step_handler)
 step_logger.setLevel(logging.INFO)

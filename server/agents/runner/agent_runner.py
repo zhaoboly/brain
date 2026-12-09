@@ -17,12 +17,12 @@ from langchain_core.callbacks import get_usage_metadata_callback
 from agents.runner.models import agent_model_name, create_model
 from agents.storage.cost_manager import CostManager
 from agents.tasks.task_context import TaskContext
-from agents.storage.artifact_paths import user_artifacts_dir
 from agents.runner.handoff import AgentName, Decision, handoff_rules
 from agents.github.git_mirror import GitMirrorError, mirror_path, pull_from_github
 from agents.github.project_sync import sync_project
 from agents.github.review_branches import ReviewBranches
 from agents.storage.project_manager import ProjectManager
+from agents.storage.project_paths import project_state_dir, project_working_dir
 from agents.harness.tools.project_tools import ProjectTarget, project_tools
 from agents.isolation.sandbox import Sandbox
 from agents.runner.prompt_texts import ARTIFACT_PATH_INSTRUCTIONS, prompt_architect, prompt_developer, STEP_PROMPT, prompt_assistant, rules_coding
@@ -45,6 +45,14 @@ logger = logging.getLogger(__name__)
 
 # The longest part of an agent's last message that the log shows.
 LOGGED_MESSAGE_LENGTH = 2000
+
+
+def mark_requirement(prompt: str, requirement: str) -> str:
+    """The assistant's prompt with the user's requirement between <requirement> markers. The assistant's
+    task is always the requirement (no agent hands off to it), but Brain adds notes around it: a retry's
+    note before it here, then the sync line and the handoff rules in run() and invoke(). The markers let
+    the assistant record only the user's words."""
+    return prompt.replace(requirement, f"<requirement>\n{requirement}\n</requirement>", 1)
 
 
 class AgentRunner:
@@ -106,7 +114,7 @@ class AgentRunner:
         # A local variable, not self.work_path: several threads may share this object.
         work_path = (WORK_ROOT / work_dir).resolve()
         work_path.mkdir(parents=True, exist_ok=True)
-        state_path = user_artifacts_dir(WORK_ROOT, user_id) / "projects" / work_path.name
+        state_path = project_state_dir(WORK_ROOT, user_id, work_path.name)
         state_path.mkdir(parents=True, exist_ok=True)
         system_prompt = (
             (ARTIFACT_PATH_INSTRUCTIONS + system_prompt)
@@ -186,7 +194,7 @@ class AgentRunner:
 
     def run_architect(self, context: TaskContext, prompt: str) -> Decision:
         return self.run(
-            "architect", context.working_dir, agent_model_name(), prompt_architect, prompt, user_id=context.user_id,
+            "architect", self.work_dir(context), agent_model_name(), prompt_architect, prompt, user_id=context.user_id,
             **self.github_project(context),
         )
 
@@ -199,7 +207,7 @@ class AgentRunner:
         )
         return self.run(
             "developer",
-            context.working_dir,
+            self.work_dir(context),
             agent_model_name(),
             system_prompt,
             STEP_PROMPT.format(
@@ -209,6 +217,12 @@ class AgentRunner:
             git_tools=True,
             **self.github_project(context),
         )
+
+    @staticmethod
+    def work_dir(context: TaskContext) -> str:
+        """The project's folder, relative to WORK_ROOT. Not context.working_dir: tasks and schedules
+        saved before project folders moved to workspace/<user>/projects/ still name the old place."""
+        return project_working_dir(context.user_id, context.project_id)
 
     def github_project(self, context: TaskContext) -> dict:
         """run()'s arguments for a GitHub project: its URL and its review branches, if any."""
@@ -230,10 +244,10 @@ class AgentRunner:
     def run_assistant(self, context: TaskContext, prompt: str) -> Decision:
         return self.run(
             "assistant",
-            context.working_dir,
+            self.work_dir(context),
             agent_model_name(),
             prompt_assistant,
-            prompt,
+            mark_requirement(prompt, context.requirement),
             user_id=context.user_id,
             **self.github_project(context),
         )

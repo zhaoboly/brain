@@ -50,7 +50,7 @@ class GitMirrorTests(unittest.TestCase):
         return git("--git-dir", str(self.github), "log", "--format=%s", "main").split()
 
     def test_the_mirror_is_server_owned_and_outside_the_project(self):
-        self.assertEqual(self.mirror, self.root / "alice" / "artifacts" / "git" / "prj001.git")
+        self.assertEqual(self.mirror, self.root / "alice" / "cache" / "prj001.git")
 
     def test_pull_then_push_reaches_github(self):
         self.clone_as_agent()

@@ -127,6 +127,8 @@ When the plan ends, append one log entry to the "logs" of the requirement:
 
 ## Output
 - Update "plan" and "analysis" to show the current state.
+- If the repository already meets the requirement, make no tasks. Use `completed`, name in the log the
+  files that show it is met, and return next_agent=null.
 - If you made new tasks, return next_agent="developer" with the handoff "Select and complete the next
   most important task."
 

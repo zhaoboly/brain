@@ -51,9 +51,8 @@ class ArtifactPathTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(legacy.read_text(), original)
         self.assertFalse((self.root / "artifacts" / "legacy").exists())
 
-    async def test_stop_uses_compose_configuration_in_artifacts(self):
-        directory = user_artifacts_dir(self.root, "alice")
-        generated = directory / "deployments" / "prj003" / "deployment.compose.json"
+    async def test_stop_uses_the_recorded_compose_configuration(self):
+        generated = self.root / "alice" / "cache" / "prj003.compose.json"
         generated.parent.mkdir(parents=True)
         generated.write_text('{"services": {}}')
         manager = DeploymentManager(self.root)
@@ -116,7 +115,7 @@ class ArtifactPathTests(unittest.IsolatedAsyncioTestCase):
     def test_composite_backend_routes_artifacts_without_a_symlink(self):
         configuration = self.run_agent()
         project = self.root / "alice" / "prj003"
-        state = self.root / "alice" / "artifacts" / "projects" / "prj003"
+        state = self.root / "alice" / "artifacts" / "prj003"
         self.assertFalse((project / ".brain").exists())
         self.assertTrue(state.is_dir())
         backend = configuration["backend"]
@@ -204,7 +203,7 @@ class ArtifactPathTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(prompt=prompt[:30]):
                 configuration = self.run_agent(prompt)
                 rendered = configuration["system_prompt"]
-                state = self.root / "alice" / "artifacts" / "projects" / "prj003"
+                state = self.root / "alice" / "artifacts" / "prj003"
                 self.assertIn("/artifacts/architect_artifact.json", rendered)
                 self.assertIn(str(state), rendered)
                 self.assertNotIn("{artifact_path}", rendered)

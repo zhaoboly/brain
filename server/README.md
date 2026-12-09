@@ -114,8 +114,8 @@ set to the server's time zone:
 - Submission and the file update are not one transaction, so a crash between them can
   submit a task twice.
 
-Submissions and errors are logged as JSON lines in `<WORK_ROOT>/artifacts/scheduleManager.log`;
-agent steps in `<WORK_ROOT>/artifacts/taskManager.log`.
+Submissions and errors are logged as JSON lines in `<WORK_ROOT>/system/scheduleManager.log`;
+agent steps in `<WORK_ROOT>/system/taskManager.log`.
 
 ## Time zone
 
@@ -182,8 +182,8 @@ Deployment API:
 
 ```text
 <WORK_ROOT>/
-├── artifacts/
-│   ├── .deployment_ports.lock          # shared by all users
+├── system/                            # shared by all users
+│   ├── .deployment_ports.lock
 │   ├── scheduleManager.log
 │   └── taskManager.log
 └── <user_id>/
@@ -193,15 +193,17 @@ Deployment API:
     │   ├── tasks_artifact.json
     │   ├── schedule_artifact.json (+ .lock)
     │   ├── deployment_artifact.json (+ .lock)
-    │   ├── deployments/<project_id>/deployment.compose.json
-    │   └── projects/<project_id>/       # the agents' state
+    │   └── <project_id>/                # the agents' state
     │       ├── assistant_artifact.json
     │       └── architect_artifact.json
-    └── <project_id>/                    # source code and Git checkout
+    ├── cache/
+    │   ├── <project_id>.git             # GitHub mirror: a copy of GitHub, can be deleted
+    │   └── <project_id>.compose.json    # generated at each start; used until the project stops
+    └── projects/<project_id>/           # source code and Git checkout
 ```
 
 Agents see the project's files at `/` and their state at `/artifacts/`
-(`<WORK_ROOT>/<user_id>/artifacts/projects/<project_id>/`), through deepagents'
+(`<WORK_ROOT>/<user_id>/artifacts/<project_id>/`), through deepagents'
 `CompositeBackend`, so the state stays out of the project's Git repository.
 
 ## Tests

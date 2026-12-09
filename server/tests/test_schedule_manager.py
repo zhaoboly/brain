@@ -51,7 +51,7 @@ class ScheduleManagerTests(unittest.TestCase):
         self.assertEqual(self.tasks.submit.call_args.args[0].project_id, "prj003")
         self.assertEqual(self.tasks.submit.call_args.args[0].user_id, "user-001")
         self.assertEqual(self.read()[0]["next_run_at"], "2026-11-09T09:00:00-05:00")
-        record = json.loads((self.root / "artifacts" / "scheduleManager.log").read_text())
+        record = json.loads((self.root / "system" / "scheduleManager.log").read_text())
         self.assertEqual(record["task_id"], "task-001")
         self.assertEqual(record["schedule_id"], "daily-review")
         self.assertEqual(record["user_id"], "user-001")
@@ -85,7 +85,7 @@ class ScheduleManagerTests(unittest.TestCase):
         self.tasks.submit.side_effect = RuntimeError("queue unavailable")
         self.manager.check_due_schedules(self.now)
         self.assertEqual(self.read()[0]["next_run_at"], self.entry()["next_run_at"])
-        record = json.loads((self.root / "artifacts" / "scheduleManager.log").read_text())
+        record = json.loads((self.root / "system" / "scheduleManager.log").read_text())
         self.assertEqual(record["status"], "failed")
         self.assertEqual(record["error"], "queue unavailable")
 
@@ -110,7 +110,7 @@ class ScheduleManagerTests(unittest.TestCase):
         self.assertEqual(saved[:-1], invalid_entries)
         self.assertEqual(saved[-1]["next_run_at"], "2026-11-09T09:00:00-05:00")
         logs = [json.loads(line) for line in
-                (self.root / "artifacts" / "scheduleManager.log").read_text().splitlines()]
+                (self.root / "system" / "scheduleManager.log").read_text().splitlines()]
         failures = [record for record in logs if record["status"] == "failed"]
         self.assertEqual(len(failures), len(invalid_entries))
         self.assertEqual([record["entry_index"] for record in failures], list(range(len(invalid_entries))))
@@ -118,7 +118,7 @@ class ScheduleManagerTests(unittest.TestCase):
     def test_duplicate_ids_rejected_before_submission(self):
         self.write(self.entry(), self.entry())
         self.manager.check_due_schedules(self.now)
-        record = json.loads((self.root / "artifacts" / "scheduleManager.log").read_text())
+        record = json.loads((self.root / "system" / "scheduleManager.log").read_text())
         self.assertIn("unique", record["error"])
         self.tasks.submit.assert_not_called()
 
@@ -165,7 +165,7 @@ class ScheduleManagerTests(unittest.TestCase):
             self.assertTrue(self.manager.runner.done())
 
         asyncio.run(exercise())
-        record = json.loads((self.root / "artifacts" / "scheduleManager.log").read_text())
+        record = json.loads((self.root / "system" / "scheduleManager.log").read_text())
         self.assertEqual(record["status"], "failed")
 
 

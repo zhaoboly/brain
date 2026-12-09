@@ -17,7 +17,7 @@ from agents.tasks.task_manager import TaskManager
 from agents.tasks.task_context import TaskContext
 from agents.runner.handoff import AgentName
 from agents.runner.agent_runner import WORK_ROOT
-from agents.storage.artifact_paths import user_artifacts_dir
+from agents.storage.artifact_paths import server_dir, user_artifacts_dir
 from time_settings import TIMEZONE, TIMEZONE_NAME
 
 
@@ -83,10 +83,8 @@ class ScheduleManager:
         self.work_root.mkdir(parents=True, exist_ok=True)
         self.runner = None
         self.logger = logging.Logger("schedulemanager", level=logging.INFO)
-        log_dir = self.work_root / "artifacts"
-        log_dir.mkdir(parents=True, exist_ok=True)
         self.log_handler = logging.FileHandler(
-            log_dir / "scheduleManager.log", encoding="utf-8"
+            server_dir(self.work_root) / "scheduleManager.log", encoding="utf-8"
         )
         self.log_handler.setFormatter(logging.Formatter("%(message)s"))
         self.logger.addHandler(self.log_handler)

@@ -13,7 +13,8 @@ from pathlib import Path
 from uuid import uuid4
 
 from agents.runner.agent_runner import WORK_ROOT
-from agents.storage.artifact_paths import user_artifacts_dir
+from agents.storage.artifact_paths import SERVER_DIRS, server_dir, user_artifacts_dir, user_cache_dir
+from agents.storage.project_paths import PROJECTS_DIR
 from agents.deployments.compose_policy import ComposePolicyError, check_compose
 from agents.isolation.safe_environment import safe_environment
 from agents.isolation.sandbox import PROJECT_NETWORK_LABEL, SANDBOX_IMAGE, SANDBOX_LABEL, SandboxError, build_image
@@ -168,7 +169,7 @@ class DeploymentManager:
         if not self.work_root.exists():
             return []
         return [directory.name for directory in sorted(self.work_root.iterdir())
-                if directory.is_dir() and not directory.is_symlink() and directory.name != "artifacts"
+                if directory.is_dir() and not directory.is_symlink() and directory.name not in SERVER_DIRS
                 and (directory / "artifacts" / "deployment_artifact.json").is_file()]
 
     async def close(self):
@@ -206,9 +207,7 @@ class DeploymentManager:
     @contextmanager
     def port_allocation_lock(self):
         self.work_root.mkdir(parents=True, exist_ok=True)
-        shared = self.work_root / "artifacts"
-        shared.mkdir(parents=True, exist_ok=True)
-        with (shared / ".deployment_ports.lock").open("a") as lock:
+        with (server_dir(self.work_root) / ".deployment_ports.lock").open("a") as lock:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError as error:
@@ -221,7 +220,7 @@ class DeploymentManager:
         port while it is recorded; skip holds ports another program on this machine turned out to use."""
         used = set(skip)
         for directory in self.work_root.iterdir():
-            if not directory.is_dir() or directory.is_symlink() or directory.name == "artifacts":
+            if not directory.is_dir() or directory.is_symlink() or directory.name in SERVER_DIRS:
                 continue
             for entry in self.read(directory.name)["deployments"]:
                 if not isinstance(entry, dict):
@@ -446,7 +445,7 @@ class DeploymentManager:
                     self.record(user_id, current)
                 self.schedule_expiry(user_id, current)
                 return current
-            project_dir = self.user_dir(user_id) / project_id
+            project_dir = self.user_dir(user_id) / PROJECTS_DIR / project_id
             if not project_dir.is_dir() or project_dir.is_symlink():
                 raise DeploymentError("The project directory does not exist or is a symbolic link.")
             compose = next((project_dir / name for name in COMPOSE_FILES if (project_dir / name).is_file()), None)
@@ -479,11 +478,11 @@ class DeploymentManager:
             if not 1 <= container_port <= 65535:
                 raise DeploymentError("Application port must be between 1 and 65535.")
             preview = self.isolate_project(config, key, web, container_port, await self.preview_image())
-            # Keep resolved deployment configuration outside the application's
-            # source tree and Docker build context.
-            deployment_dir = user_artifacts_dir(self.work_root, user_id) / "deployments" / project_id
-            deployment_dir.mkdir(parents=True, exist_ok=True)
-            generated = deployment_dir / "deployment.compose.json"
+            # Outside the project's folder and its Docker build context, and outside every folder
+            # the sandbox mounts: the agent must not change it after compose_policy has checked it.
+            cache_dir = user_cache_dir(self.work_root, user_id)
+            cache_dir.mkdir(exist_ok=True)
+            generated = cache_dir / f"{project_id}.compose.json"
             entry = {
                 "user_id": user_id, "project_id": project_id, "port": current.get("port"),
                 "container_port": container_port, "service": service_name, "compose_project": key,

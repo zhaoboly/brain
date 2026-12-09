@@ -1,14 +1,14 @@
 """The blocked and failed items in a project's records, to explain a blocked or failed task.
 
 Agents keep the project's requirements in assistant_artifact.json and the planned tasks in
-architect_artifact.json (<work_root>/<user_id>/artifacts/projects/<project_id>/). An item that is
+architect_artifact.json (<work_root>/<user_id>/artifacts/<project_id>/). An item that is
 blocked or failed carries the reason in its log messages, written by the agent that stopped.
 """
 
 import json
 from pathlib import Path
 
-from agents.storage.artifact_paths import user_artifacts_dir
+from agents.storage.project_paths import project_state_dir
 
 
 RECORD_FILES = {
@@ -22,7 +22,7 @@ MESSAGE_LENGTH = 4000
 
 def project_problems(work_root: Path, user_id: str, project_id: str) -> list[dict]:
     """Each blocked or failed item, with its title and last log messages, newest log last."""
-    project_dir = user_artifacts_dir(work_root, user_id) / "projects" / project_id
+    project_dir = project_state_dir(work_root, user_id, project_id)
     problems = []
     for file_name, kind in RECORD_FILES.items():
         for item in read_items(project_dir / file_name):

@@ -6,6 +6,7 @@ from auth.auth import current_user
 from agents.storage.cost_manager import TOP_UP_AMOUNT, CostManager
 from agents.github.github_access import GitHubAccessError, check_push_access
 from agents.storage.project_manager import DESCRIPTION_LENGTH, ProjectManager
+from agents.storage.project_paths import project_working_dir
 from agents.storage.project_problems import project_problems
 from agents.tasks.task_context import TaskContext
 from agents.tasks.schedule_manager import Schedule
@@ -15,8 +16,9 @@ router = APIRouter(prefix="/tasks", tags=["Tasks"])
 
 
 def validate_project_id(value: str) -> str:
-    if value.casefold() == "artifacts":
-        raise ValueError("Project ID 'artifacts' is reserved for user state.")
+    # Folder names in workspace/<user>/: Brain's own, and the folder of the projects.
+    if value.casefold() in ("artifacts", "cache", "projects"):
+        raise ValueError(f"Project ID '{value}' is reserved for Brain's own files.")
     if not value.isascii() or not value.isalnum():
         raise ValueError("Project ID must contain only letters (A-Z, a-z) and numbers (0-9).")
     return value
@@ -79,7 +81,7 @@ class TaskRequest(BaseModel):
     def to_context(self, user_id: str, project: dict) -> TaskContext:
         return TaskContext(
             user_id=user_id, project_id=self.project_id, requirement=self.requirement,
-            working_dir=f"{user_id}/{self.project_id}", type=project["type"], url=project["url"],
+            working_dir=project_working_dir(user_id, self.project_id), type=project["type"], url=project["url"],
         )
 
 

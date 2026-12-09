@@ -32,7 +32,7 @@ class TaskDetailsTests(unittest.IsolatedAsyncioTestCase):
         step_log = patch("agents.tasks.task_manager.step_logger")
         step_log.start()
         self.addCleanup(step_log.stop)
-        self.project_dir = self.work_root / "admin" / "artifacts" / "projects" / "p1"
+        self.project_dir = self.work_root / "admin" / "artifacts" / "p1"
         self.project_dir.mkdir(parents=True)
 
     def write_records(self, file_name, tasks):

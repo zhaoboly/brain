@@ -1,7 +1,8 @@
 """GitHub pulls and pushes for agents, done by the server so the GitHub token never enters the sandbox.
 
 Each GitHub project has a mirror: a bare repository owned by the server, outside the project folder
-(workspace/<user>/artifacts/git/<project>.git). The sandbox sees it read-only.
+(workspace/<user>/cache/<project>.git). The sandbox sees it read-only. It is only a copy of GitHub:
+deleting it loses nothing, and the next pull fetches it again.
 - git_pull: the server fetches GitHub into the mirror; the agent then clones or pulls from the mirror.
 - git_push: the server fetches the agent's branch into the mirror, then pushes the mirror to GitHub.
   A project with review branches pushes only its current review branch
@@ -17,7 +18,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from agents.storage.artifact_paths import user_artifacts_dir
+from agents.storage.artifact_paths import user_cache_dir
 from agents.github.github_access import repository_path
 from agents.isolation.safe_environment import safe_environment
 
@@ -37,7 +38,7 @@ def valid_branch_name(name: str) -> bool:
 
 
 def mirror_path(work_root: Path, user_id: str, project_id: str) -> Path:
-    return user_artifacts_dir(work_root, user_id) / "git" / f"{project_id}.git"
+    return user_cache_dir(work_root, user_id) / f"{project_id}.git"
 
 
 def git(*arguments: str) -> str:

@@ -171,14 +171,14 @@ class TaskApiTests(unittest.IsolatedAsyncioTestCase):
                     })
                     self.assertIn(response.status_code, [201, 202])
                     context = response.json()["context"]
-                    self.assertEqual(context["working_dir"], "admin/prj007")
+                    self.assertEqual(context["working_dir"], "admin/projects/prj007")
                     self.assertEqual(context["user_id"], "admin")
 
     async def test_project_id_cannot_escape_user_directory(self):
         for endpoint in ["/tasks", "/tasks/schedules"]:
             for project in ["", " ", ".", "..", "../other", "/tmp/project", "a\\b",
                             "project-name", "project_name", "prj 003", " prj003 ",
-                            "schedule_artifact.json", "cost_artifact.json", "artifacts", "ARTIFACTS", "项目1", "é123"]:
+                            "schedule_artifact.json", "cost_artifact.json", "artifacts", "ARTIFACTS", "cache", "Cache", "projects", "项目1", "é123"]:
                 with self.subTest(endpoint=endpoint, project=project):
                     response = await self.client.post(endpoint, json={
                         "project_id": project, "requirement": "Review project",

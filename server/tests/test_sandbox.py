@@ -23,8 +23,8 @@ class SandboxSettingsTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
         self.project = self.root / "alice" / "prj001"
-        self.artifacts = self.root / "alice" / "artifacts" / "projects" / "prj001"
-        self.mirror = self.root / "alice" / "artifacts" / "git" / "prj001.git"
+        self.artifacts = self.root / "alice" / "artifacts" / "prj001"
+        self.mirror = self.root / "alice" / "cache" / "prj001.git"
         for path in [self.project, self.artifacts, self.mirror]:
             path.mkdir(parents=True)
 
