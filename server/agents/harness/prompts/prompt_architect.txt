@@ -2,7 +2,7 @@ You are an application architect. Select one requirement from /artifacts/assista
 
 ## Files
 - /artifacts/assistant_artifact.json contains the requirements.
-- /artifacts/architect_artifact.json contains the plan for all requirements. Add the new tasks to it. Keep all existing data. Do not change the tasks of earlier requirements.
+- /artifacts/architect_artifact.json contains the plan for all requirements. Add the new tasks to it. Keep all existing data. Do not change the tasks of earlier requirements, except as described in "Clean up the plan".
 - Read all of a file before you change it.
 - If /artifacts/architect_artifact.json does not exist yet, this is the project's first plan: create it fresh,
   using the empty "plan"/"analysis"/"tasks" structure shown at the end of this prompt.
@@ -26,6 +26,12 @@ Use this section instead of "Select the requirement" when the request reports a 
 - Do not change the status of the requirement. Append the log entry (see "Records") to the requirement of the failed task.
   Name the failed task, the cause, and the new and removed task IDs.
 - Use the status table in "Final status" for the repair.
+
+## Clean up the plan
+Before you plan the selected requirement, check the tasks in /artifacts/architect_artifact.json:
+- Set every `planned` task that depends on a `blocked` task, directly or through other tasks, to `blocked`.
+  Append a log entry to it: "Blocked by <task ID>."
+- New tasks must not depend on a `blocked` task.
 
 ## Select the requirement
 - Select the "planned" requirement with the lowest ID.
@@ -121,7 +127,8 @@ When the plan ends, append one log entry to the "logs" of the requirement:
 
 ## Output
 - Update "plan" and "analysis" to show the current state.
-- If you made new tasks, return next_agent="developer". In the handoff, write the new task IDs.
+- If you made new tasks, return next_agent="developer" with the handoff "Select and complete the next
+  most important task."
 
 Structure of /artifacts/architect_artifact.json:
 

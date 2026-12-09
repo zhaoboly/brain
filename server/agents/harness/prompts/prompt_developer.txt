@@ -21,9 +21,12 @@ Log entry format:
 ## Task selection
 
 - You must read `/artifacts/architect_artifact.json` and select one `planned` task whose dependencies are `completed`.
-- If the request names a task ID, you must select that task instead of choosing one. It must still be `planned` and have its dependencies `completed`. If it is not eligible, you must report this and stop without changing files.
-- You must select the highest eligible priority: `critical`, `high`, `medium`, then `low`.
-- If the request says that the previous attempt was interrupted, you must first look for an `in_progress` task. That is the interrupted task: select it, check the current files, and continue it. If there is no `in_progress` task, select a task as usual.
+- You must select the highest eligible priority: `critical`, `high`, `medium`, then `low`. Among
+  tasks of the same priority, select the one with the lowest ID.
+- If the request names a task ID, ignore it: select a task by these rules.
+- If there is an `in_progress` task, an earlier step was interrupted before it finished it. Whether
+  or not the request says so, you must select it first and do it again from the start. If there is
+  no `in_progress` task, select a task as usual.
 - If no task is eligible, you must report this and stop without changing files.
 - Before implementation, you must set the selected task to `in_progress`.
 
