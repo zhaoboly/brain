@@ -5,12 +5,12 @@ The server first pulls GitHub into the project's mirror (git_mirror.py). Then SY
 agent's sandbox, against that read-only mirror, never in the server: the agent controls the
 repository's config and hooks, which must not run next to the keys. The script:
 - clones the mirror into an empty project folder (a new project);
-- on a project with review branches, checks out the current one: GitHub's latest commits of it, or
-  a new branch from the default branch when GitHub doesn't have it yet;
-- otherwise fast-forwards the checked-out branch to GitHub's.
-Uncommitted changes can only be left by a step that was interrupted before it committed or discarded
-them: they are discarded, so every step starts from committed code. A branch that diverged from
-GitHub's is left as it is, and the result says so. Commits that GitHub doesn't have yet are kept (the next push sends them). The agent's prompt starts with the result.
+- on a project with review branches, checks out the current one at GitHub's latest commits of it,
+  or as a new branch from the default branch when GitHub doesn't have it yet;
+- otherwise resets the checked-out branch to GitHub's.
+A task is completed only after its commits are pushed, so work that GitHub doesn't have belongs to
+a step that was interrupted or blocked before it finished: uncommitted changes and unpushed commits
+are discarded, so every step starts from GitHub's code. The agent's prompt starts with the result.
 """
 
 import shlex
@@ -33,6 +33,16 @@ if [ ! -d .git ]; then
   git clone -q "$M" .
 fi
 if ! git ls-remote --exit-code "$M" HEAD > /dev/null 2>&1; then
+  # Nothing was pushed yet: the folder starts empty too.
+  if git rev-parse -q --verify HEAD > /dev/null; then
+    echo "${R}Commits that were not pushed to GitHub were discarded ($(git rev-list --count HEAD))."
+    git update-ref -d HEAD
+  fi
+  if [ -n "$(git status --porcelain)" ]; then
+    git read-tree --empty
+    git clean -fdq
+    echo "${R}Uncommitted changes left by an interrupted step were discarded."
+  fi
   echo "${R}The GitHub repository is empty: this is a new project."
   exit 0
 fi
@@ -44,31 +54,27 @@ fi
 if [ -n "$B" ]; then
   if git ls-remote --exit-code --heads "$M" "$B" > /dev/null 2>&1; then
     git fetch -q "$M" "$B"
-    if git show-ref --verify --quiet "refs/heads/$B"; then
-      git checkout -q "$B"
-      git merge -q --ff-only FETCH_HEAD 2>/dev/null || {
-        echo "${R}Branch $B and GitHub's $B have both changed (they diverged), so it was not updated from GitHub."
-        exit 5
-      }
-    else
-      git checkout -q -b "$B" FETCH_HEAD
-    fi
-  elif git show-ref --verify --quiet "refs/heads/$B"; then
-    # Started earlier but not pushed yet: keep its commits.
-    git checkout -q "$B"
   else
+    # GitHub doesn't have it yet: it starts from the default branch.
     git fetch -q "$M" HEAD
-    git checkout -q -b "$B" FETCH_HEAD
   fi
+  if git show-ref --verify --quiet "refs/heads/$B"; then
+    unpushed=$(git rev-list --count "FETCH_HEAD..refs/heads/$B")
+  else
+    unpushed=0
+  fi
+  git checkout -q -B "$B" FETCH_HEAD
 else
   current=$(git branch --show-current)
+  unpushed=0
   if [ -n "$current" ] && git ls-remote --exit-code --heads "$M" "$current" > /dev/null 2>&1; then
     git fetch -q "$M" "$current"
-    git merge -q --ff-only FETCH_HEAD 2>/dev/null || {
-      echo "${R}Branch $current and GitHub's $current have both changed (they diverged), so it was not updated from GitHub."
-      exit 5
-    }
+    unpushed=$(git rev-list --count FETCH_HEAD..HEAD)
+    git reset -q --hard FETCH_HEAD
   fi
+fi
+if [ "$unpushed" -gt 0 ]; then
+  echo "${R}Commits that were not pushed to GitHub were discarded ($unpushed)."
 fi
 echo "${R}The project folder is up to date with GitHub: branch $(git branch --show-current), commit $(git log -1 --format='%h %s')."
 """

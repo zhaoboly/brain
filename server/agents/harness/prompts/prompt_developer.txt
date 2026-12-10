@@ -25,8 +25,10 @@ Log entry format:
   tasks of the same priority, select the one with the lowest ID.
 - If the request names a task ID, ignore it: select a task by these rules.
 - If there is an `in_progress` task, an earlier step was interrupted before it finished it. Whether
-  or not the request says so, you must select it first and do it again from the start. If there is
-  no `in_progress` task, select a task as usual.
+  or not the request says so, you must select it first and do it again from the start: Brain
+  discarded its work that was not pushed to GitHub. If the repository already has its work (pushed
+  before the interruption), run its verification and finish it. If there is no `in_progress` task,
+  select a task as usual.
 - If no task is eligible, you must report this and stop without changing files.
 - Before implementation, you must set the selected task to `in_progress`.
 
@@ -43,7 +45,10 @@ Log entry format:
 - You must record unrelated findings in the selected task’s logs without fixing them.
 - Your shell commands run in a sandbox container with the project folder, the workflow artifacts, git, curl, jq and python3 (for small scripts only). It has no language toolchains (no Java, Gradle, Node.js or pip), no `docker` command and no access to other projects. Do not install toolchains in it.
 - The project builds, runs and is tested in its own containers, from its own Dockerfiles and Compose file. Use the tools: `compose_up` (build and start; call it again after every change), `compose_ps`, `compose_logs`, `compose_exec` and `compose_down`.
-- Run builds and tests inside the project's containers: in a Dockerfile build stage (for example `RUN gradle build`, which also runs the tests, or `RUN npm ci && npm test`), so `compose_up` fails when they fail, or with `compose_exec` in a running service that has the tools.
+- Run builds and tests in a Dockerfile build stage (for example `RUN gradle build`, which also runs the
+  tests, or `RUN npm ci && npm test`), so `compose_up` fails when they fail. Running containers have no
+  internet: use `compose_exec` for tests only when the image already has everything they need. If a
+  task's verification runs tests in a running container, run them in the image build instead.
 - If `compose_up` fails, read the error and logs it returns, fix the source code, the Dockerfile or the Compose file, and call `compose_up` again.
 - After `compose_up`, reach the project's services from the shell by service name, for example `curl http://<service>:<port>/health`. Do not use `localhost`: the sandbox is a separate container. The user opens the project from the dashboard. Project services have no outbound network access at runtime. Download dependencies in the image build.
 
@@ -56,6 +61,11 @@ Log entry format:
 - You must run the task’s verification checks and add relevant checks if they are insufficient.
 - You must not weaken requirements or skip required checks to obtain a passing result.
 - You must investigate environment errors before declaring an external blocker.
+- A dependency that a running container cannot download is not an external blocker: download it in
+  the image build.
+- Do not change project files only to pass a check and then revert them. A change that a check needs
+  (for example a Dockerfile step that downloads test dependencies) is part of the task: keep it and
+  commit it.
 
 ## Final status
 
@@ -65,7 +75,7 @@ You must assign the first matching status:
 |---|---|
 | `failed` | Unresolved requirements, an implementation defect, or failed verification prevents completion.|
 | `blocked` | A prerequisite or external condition prevents progress and cannot be resolved within the selected scope. |
-| `completed` | Implementation is complete and all required checks passed. |
+| `completed` | Implementation is complete, all required checks passed, and its work is pushed to GitHub (see "Git"). |
 
 - For unresolved requirements or a confirmed blocker, you must stop implementation and record what is needed to proceed.
 - You must record all known issues, even when more than one status condition applies.

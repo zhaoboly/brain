@@ -91,26 +91,42 @@ class ProjectSyncTests(unittest.TestCase):
         self.assertFalse((self.project / "draft.md").exists())
         self.assertEqual(self.log(), ["theirs.md", "README.md"])
 
-    def test_commits_and_diverged_branches_are_never_discarded(self):
+    def commit_in_project(self, name):
+        (self.project / name).write_text(name)
+        git("add", name, cwd=self.project)
+        git("commit", "-m", name, cwd=self.project)
+
+    def test_unpushed_commits_are_discarded_even_when_github_changed_too(self):
         self.push_from_seed("README.md")
         self.sync()
-        (self.project / "draft.md").write_text("draft")
-        git("add", "draft.md", cwd=self.project)
-        git("commit", "-m", "draft.md", cwd=self.project)
-        # A commit that GitHub doesn't have yet is kept, and the folder still counts as up to date.
-        self.assertIn("up to date", self.sync())
+        self.commit_in_project("draft.md")
+        note = self.sync()
+        self.assertIn("Commits that were not pushed to GitHub were discarded (1).", note)
+        self.assertEqual(self.log(), ["README.md"])
+        self.commit_in_project("draft.md")
         self.push_from_seed("theirs.md")
-        self.assertIn("diverged", self.sync())
-        self.assertEqual(self.log(), ["draft.md", "README.md"])
+        self.assertIn("up to date with GitHub", self.sync())
+        self.assertEqual(self.log(), ["theirs.md", "README.md"])
+        self.assertFalse((self.project / "draft.md").exists())
 
-    def test_a_review_branch_starts_from_the_default_branch_and_keeps_its_commits(self):
+    def test_a_new_projects_unpushed_work_is_discarded(self):
+        self.sync()
+        self.commit_in_project("first.md")
+        (self.project / "draft.md").write_text("draft")
+        note = self.sync()
+        self.assertIn("Commits that were not pushed to GitHub were discarded (1).", note)
+        self.assertIn("Uncommitted changes left by an interrupted step were discarded.", note)
+        self.assertEqual(sorted(path.name for path in self.project.iterdir()), [".git"])
+        self.assertEqual(self.sync(), "The GitHub repository is empty: this is a new project.")
+
+    def test_a_review_branch_starts_from_the_default_branch_until_it_is_pushed(self):
         self.push_from_seed("README.md")
         self.assertIn("branch agent-add-post", self.sync("agent-add-post"))
         self.assertEqual(self.checked_out(), "agent-add-post")
         git("commit", "--allow-empty", "-m", "post", cwd=self.project)
-        # Not pushed yet: the next step keeps its commit instead of starting it again.
-        self.sync("agent-add-post")
-        self.assertEqual(self.log(), ["post", "README.md"])
+        # Not pushed: the next step starts it again from the default branch.
+        self.assertIn("were discarded", self.sync("agent-add-post"))
+        self.assertEqual((self.checked_out(), self.log()), ("agent-add-post", ["README.md"]))
 
     def test_a_review_branch_on_github_is_checked_out_with_its_latest_commits(self):
         self.push_from_seed("README.md")

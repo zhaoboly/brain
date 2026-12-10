@@ -122,8 +122,12 @@ When the plan ends, append one log entry to the "logs" of the requirement:
     or AI API, an RSS feed, sending email, payments, or signing in with GitHub or Google). If the
     requirement cannot be satisfied without one, use `failed`, and in the log name the outside
     service it needs and say that Brain's projects cannot reach the internet while they run.
-- Write verification checks that run in the project's Docker containers (for example "the tests pass in
-  the Docker build"), not commands on a machine with the tools installed.
+- Plan the tests to run in the image build (for example `RUN ./gradlew build` or `RUN npm ci && npm test`
+  in a build stage), so their dependencies, test libraries included, are downloaded there and
+  `compose_up` fails when a test fails.
+- Write each task's verification as a check that runs in the project's Docker containers, for example
+  "compose_up succeeds (the tests run in the image build)". Do not plan commands that need downloads
+  in a running container, such as `./gradlew test` through `compose_exec`.
 
 ## Output
 - Update "plan" and "analysis" to show the current state.

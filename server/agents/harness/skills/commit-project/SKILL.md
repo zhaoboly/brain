@@ -24,8 +24,6 @@ create, commit to or push another branch. The user merges the review branch with
 Brain has already updated the project folder from GitHub for this task, and checked out the branch
 to work on: the first line of your task says the branch and commit, or why it could not update the
 folder. Do not clone, pull, or switch branches yourself.
-- If that line says the branch diverged from GitHub's, stop and report it as a blocker. Do not
-  merge or discard anything.
 - If that line says Brain could not reach GitHub, you may continue: the folder has the commits that
   Brain fetched before.
 - If you need GitHub's latest commits again during the task, call `git_pull`, then run
@@ -34,16 +32,20 @@ folder. Do not clone, pull, or switch branches yourself.
 
 ## When you finish the task, by its final status
 
-- If the task status is `completed`:
+A task is `completed` only when GitHub has its work: Brain discards commits that were not pushed
+before the next step.
+
+- If the implementation is complete and all required checks passed:
   - Stage all eligible changes under the project root, including source code, tests, and documentation.
   - Exclude secrets, `.env` files, ignored files, build output, and dependency folders.
     Preserve these changes and their staging state.
   - Review the staged diff before committing; do not blindly stage the entire workspace.
   - If no eligible changes exist, skip the commit and the push.
   - Commit with two `-m` flags: `git commit -m "<task ID>: <task title>" -m "<short summary>"`.
-  - Push with the `git_push` tool, which also pushes earlier unpushed commits. Do not push if the commit failed.
-  - If `git_push` reports that GitHub has commits that the branch does not include, do not try to
-    get around it: report the push error instead, so the user can resolve it manually.
+  - Push with the `git_push` tool. Do not push if the commit failed.
+  - Set the task to `completed` only after `git_push` succeeded (or when there was nothing to
+    commit). If the commit or the push failed, set the task to `blocked` and record the error: the
+    user must resolve it. Do not try to get around a push error.
   - Do not amend commits, rewrite history, force-push, or skip commit hooks.
 - If the task status is `failed` or `blocked`, discard all uncommitted changes under the project root:
   run `git reset --hard`, then `git clean -fd`. Do not preserve partial implementation work.

@@ -48,9 +48,10 @@ WORK_ROOT); values sent by the client are ignored. Agents hand the task on to ea
 
 Before each agent step, the server updates the project folder from GitHub
 (`agents/github/project_sync.py`), so every agent sees the latest code: it clones a new project,
-checks out the current review branch or fast-forwards the checked-out branch, and starts the
-agent's prompt with the branch and commit. It never discards work: with uncommitted changes, or a
-branch that diverged from GitHub's, it leaves the folder as it is and tells the agent. If GitHub
+checks out the current review branch or resets the checked-out branch to GitHub's, and starts the
+agent's prompt with the branch and commit. A developer marks a task completed only after its
+commits are pushed, so work that GitHub doesn't have belongs to an unfinished step: the update
+discards uncommitted changes and unpushed commits, and tells the agent. If GitHub
 can't be reached, the agent works on the code from the last update; a step whose folder has no
 code at all fails, and its **Retry** button runs it again.
 
