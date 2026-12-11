@@ -23,7 +23,8 @@
     "workspaces-owner": "sudo chown vscode:vscode /workspaces",
     "claude": "npm install -g @anthropic-ai/claude-code@2.1.325",
     "codex": "npm install -g @openai/codex@0.169.0",
-    "python-deps": "if [ -f server/requirements.txt ]; then python -m pip install -r server/requirements.txt; fi"
+    "python-deps": "if [ -f server/requirements.txt ]; then python -m pip install -r server/requirements.txt; fi",
+    "setup-personal-ai": "if [ -f .ai/setup.sh ]; then bash .ai/setup.sh; fi"
   },
 
   "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
