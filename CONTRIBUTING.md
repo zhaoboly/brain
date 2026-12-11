@@ -53,9 +53,8 @@ compose file. A pull request whose checks fail is not merged.
 
 ## How the code is organized
 
-`AGENTS.md` describes the architecture and the rules for changing it, for people and for AI coding
-agents. `server/README.md` describes tasks, schedules, costs, deployments and storage. Read the part
-of `AGENTS.md` about the code you change.
+`server/README.md` describes tasks, schedules, costs, deployments and storage. `AGENTS.md` lists the
+commands and the rules for changing the code, for people and for AI coding agents.
 
 ## Guidelines
 
@@ -66,7 +65,7 @@ of `AGENTS.md` about the code you change.
 - **Update the docs** (`README.md`, `AGENTS.md`, `server/README.md`) when you change how Brain
   behaves or how it's run, and add a line to `CHANGELOG.md` under **Unreleased**.
 - **Keep the safety rules.** Brain runs AI agents with shell access and controls Docker, so these
-  are not optional (`AGENTS.md` explains each):
+  are not optional (`AGENTS.md` lists all of them):
   - Brain answers only to this machine: localhost only, with host and origin checks
     (`server/main.py`).
   - Agents and projects never get the API keys or the GitHub token
