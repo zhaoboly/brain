@@ -14,7 +14,8 @@ part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Set up
 
-You need Docker, as for running Brain (see the README).
+You need Docker, as for running Brain (see the README). Run `./start.sh` and `./stop.sh` in a
+terminal on your machine, not in the VS Code devcontainer.
 
 ```
 git clone <your fork's URL> brain
@@ -25,8 +26,8 @@ cd brain
 Open http://localhost:8080/ and enter one API key and your GitHub login on the settings page. You
 need a key only to run agents: the tests never call a model.
 
-You can also work in the VS Code devcontainer (`.devcontainer/`). Start Brain there with your time
-zone, for example `BRAIN_TIMEZONE=America/Toronto ./start.sh`, because the devcontainer's clock is UTC.
+You can edit the code in the VS Code devcontainer (`.devcontainer/`), but start and stop Brain on
+your machine. The commands below to restart the server and run the tests work in both.
 
 ## Change, restart, test
 
@@ -36,7 +37,7 @@ The server does not reload by itself, because a reload would stop running agents
 docker compose -f docker-compose.dev.yml restart server
 ```
 
-A change to ports, volumes or the Dockerfile needs `./start.sh` instead.
+A change to ports, volumes or the Dockerfile needs `./start.sh` instead, on your machine.
 
 Run the tests in the container:
 

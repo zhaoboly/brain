@@ -7,6 +7,8 @@ it, and commit it. You can run the result with one click, and schedule recurring
 
 Brain runs on your machine, with your API keys.
 
+![The Brain dashboard: the token balance, the project and its settings, the requirement box, and the task list](docs/images/dashboard.png)
+
 ## How a task flows
 
 ```mermaid
@@ -54,7 +56,8 @@ Brain runs on macOS or Linux.
 - **A GitHub token** that can push to the repositories for Brain. A fine-grained token with
   **Contents: Read and write** on those repositories is sufficient.
 
-**Start Brain:**
+**Start Brain** in a terminal on your machine, not in the VS Code devcontainer. The devcontainer is
+only for developing Brain.
 ```
 git clone https://github.com/zhaoboly/brain.git
 cd brain

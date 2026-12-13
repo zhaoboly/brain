@@ -29,7 +29,8 @@ header { display: flex; justify-content: space-between; align-items: center;
 .balance { margin: 0; color: var(--muted); }
 .balance span { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 .balance.low span { color: var(--bad); }
-.balance-box { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.balance-box { position: relative; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.balance-box .tooltip { right: auto; width: min(360px, calc(100vw - 32px)); }
 #top-up { padding: 4px 12px; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
 #top-up svg { width: 18px; height: 18px; flex: none; }
 section { background: var(--card); border: 1px solid var(--border); border-radius: 8px;
@@ -39,7 +40,7 @@ label:first-of-type { margin-top: 0; }
 small { display: block; color: var(--muted); font-weight: 400; }
 input, textarea, select { width: 100%; padding: 8px 10px; border: 1px solid var(--border);
                   border-radius: 6px; font: inherit; background: #fff; }
-textarea { min-height: 270px; resize: vertical; }
+textarea { resize: vertical; }
 /* The project picker and New Project: the same height, a custom chevron, and clear hover and focus. */
 #project_id { width: 280px; max-width: 100%; height: 40px; padding: 0 38px 0 12px; font-weight: 600;
               appearance: none; -webkit-appearance: none; cursor: pointer; border-radius: 8px;
@@ -47,12 +48,14 @@ textarea { min-height: 270px; resize: vertical; }
                 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
               box-shadow: 0 1px 2px rgb(16 24 40 / 6%); transition: border-color .15s, box-shadow .15s; }
 #project_id:hover { border-color: #b4bac5; }
-#project_id:focus-visible, #new-project:focus-visible { outline: none; border-color: var(--accent);
-                                                      box-shadow: 0 0 0 3px rgb(47 111 237 / 20%); }
-#new-project { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px;
-               border-radius: 8px; border-color: rgb(47 111 237 / 35%); background: rgb(47 111 237 / 6%);
-               transition: background-color .15s, border-color .15s; }
-#new-project:hover { background: rgb(47 111 237 / 12%); border-color: var(--accent); }
+#project_id:focus-visible, .light-button:focus-visible {
+  outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgb(47 111 237 / 20%); }
+/* New Project, Run server, Submit Task and Submit Schedule Task: a light blue button (New Project with
+   an icon). */
+.light-button { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px;
+                border: 1px solid rgb(47 111 237 / 35%); border-radius: 8px; background: rgb(47 111 237 / 6%);
+                color: var(--accent); transition: background-color .15s, border-color .15s; }
+.light-button:enabled:hover { background: rgb(47 111 237 / 12%); border-color: var(--accent); }
 #new-project svg { width: 16px; height: 16px; flex: none; }
 input[type="radio"] { width: auto; }
 #new-project-form .actions { margin-top: 32px; }
@@ -61,7 +64,8 @@ input[type="radio"] { width: auto; }
 .choice-row { position: relative; display: flex; align-items: center; gap: 6px; }
 .choice-label { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 400; }
 .choice-label input { margin: 0; }
-/* An info icon whose tooltip shows on hover and keyboard focus, below the row, as wide as the dialog. */
+/* An info icon whose tooltip shows on hover and keyboard focus, below the row (above it in the New
+   Project dialog), as wide as the dialog. */
 .info-tip { display: inline-flex; color: var(--muted); cursor: help; border-radius: 50%; }
 .info-tip:hover, .info-tip:focus-visible { color: var(--accent); outline: none; }
 .info-tip:focus-visible { box-shadow: 0 0 0 3px rgb(47 111 237 / 20%); }
@@ -71,6 +75,9 @@ input[type="radio"] { width: auto; }
            transition: opacity .12s; }
 .tooltip code { color: #fff; }
 .info-tip:hover .tooltip, .info-tip:focus .tooltip { visibility: visible; opacity: 1; }
+/* In the New Project dialog, above the row: a hidden tooltip still counts for the dialog's scrolling,
+   and below the last option it reaches past the dialog's bottom, which adds a scroll bar. */
+.push-options .tooltip { top: auto; bottom: calc(100% + 6px); }
 .project-branch { display: block; margin-top: 6px; color: var(--muted); overflow-wrap: anywhere; }
 .project-branch a { color: var(--accent); font-weight: 600; margin-left: 6px; }
 .project-description { margin: 0 0 14px; color: var(--muted); }
@@ -138,7 +145,16 @@ th.tokens-column { width: 100px; }
 td.tokens { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .task-details td { border-bottom: 0; padding-bottom: 2px; }
 td.prompt { padding-top: 0; color: var(--muted); }
-.prompt-text { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* The prompt on one line, cut at its end, and the document icon that opens all of it. */
+.prompt-line { display: flex; align-items: center; gap: 4px; }
+.prompt-text { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; }
+/* Hidden until the prompt is too long for its line (dashboard.js); as tall as the text, so the row
+   keeps its height either way. */
+.prompt-button { width: 22px; height: 21px; }
+#task-prompt { width: min(720px, calc(100% - 32px)); }
+#task-prompt-summary { margin: 0 0 12px; color: var(--muted); }
+#task-prompt-text { max-height: 60vh; overflow-y: auto; margin: 0; font-size: 14px;
+                    white-space: pre-wrap; overflow-wrap: anywhere; }
 code { font-size: 12px; color: var(--muted); }
 .status { font-weight: 600; }
 .status.completed { color: var(--ok); }
@@ -171,4 +187,19 @@ dialog::backdrop { background: rgb(0 0 0 / 35%); }
 .view-tabs [aria-selected="true"] { border-bottom-color: currentColor; font-weight: 700; }
 .view-tabs [role="tab"]:hover { text-decoration: underline; }
 #schedules-status:empty { display: none; }
+/* Schedules: the short columns have fixed widths, so the Task column gets the rest of the row. */
+.schedules-table { min-width: 620px; }
+.schedules-table th.project-column { width: 150px; }
+.schedules-table th.frequency-column { width: 170px; }
+.schedules-table th.actions-column { width: 100px; }
+.schedules-table tbody tr { cursor: pointer; }
+.schedules-table tbody tr:hover { background: var(--bg); }
+/* The requirement as plain text, at most two lines. A longer one is cut, with the document icon right
+   after the text (fitScheduleLine in dashboard.js); the icon, or a click anywhere on the row, opens
+   the schedule's details. The line height is in whole pixels, so fitScheduleLine can compare the
+   heights exactly, and the icon is no taller than a line. */
+.schedule-line { overflow: hidden; overflow-wrap: anywhere; line-height: 20px; max-height: 40px; }
+/* Top-aligned and exactly a line tall: any other alignment makes its line taller than 20px, and the
+   two lines no longer fit in 40px, so fitScheduleLine would leave only one. */
+.schedule-icon { width: 20px; height: 20px; margin-left: 2px; vertical-align: top; }
 #schedule-details-requirement { white-space: pre-wrap; overflow-wrap: anywhere; }

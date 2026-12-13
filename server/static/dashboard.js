@@ -505,6 +505,99 @@ function statusCell(task) {
   return td;
 }
 
+function taskStartTime(task) {
+  if (!task.created_at) return "—";
+  return new Date(task.created_at).toLocaleString("en-CA", { timeZone: serverTimeZone, hourCycle: "h23" });
+}
+
+// A document with lines: the icon at the end of a task's prompt line.
+const DOCUMENT_ICON = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" ' +
+  'stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M3.75 1.75h6l3.5 3.5v9h-9.5z"/><path d="M9.75 1.75v3.5h3.5"/>' +
+  '<path d="M6 8.25h4.5M6 11h4.5"/></svg>';
+
+// The icon shows only when the prompt is too long for its line. The check runs again whenever the
+// line's width changes: the window is resized, or the Tasks section is expanded.
+function markLongLines(entries) {
+  for (const { target: text } of entries) {
+    const tooLong = text.scrollWidth > text.clientWidth;
+    text.closest(".prompt-line").querySelector(".prompt-button").hidden = !tooLong;
+  }
+}
+const promptLines = new ResizeObserver(markLongLines);
+
+// A schedule's requirement as plain text: at most two lines (dashboard.css). A longer one is cut, with
+// the document icon right after the text in place of "…"; the icon opens the schedule's details.
+function scheduleLine(schedule, text) {
+  const line = document.createElement("div");
+  line.className = "schedule-line";
+  line.dataset.text = text;
+  const textSpan = document.createElement("span");
+  textSpan.textContent = text;
+  const icon = document.createElement("button");
+  icon.type = "button";
+  icon.className = "icon-button schedule-icon";
+  icon.title = "Schedule details";
+  icon.setAttribute("aria-label", "Details of schedule " + schedule.name);
+  icon.hidden = true;
+  icon.innerHTML = DOCUMENT_ICON;
+  icon.addEventListener("click", () => reviewSchedule(schedule));
+  line.append(textSpan, icon);
+  return line;
+}
+
+function tallerThanItsBox(line) {
+  return line.scrollHeight > line.clientHeight;
+}
+
+// Shows the whole requirement, or, if it doesn't fit, the longest start of it that fits with the icon
+// after it (a binary search over its length). Runs again only when the line's width changes: the
+// window is resized, or the Schedules tab is shown. Changing the text can't change the width, so it
+// can't loop.
+function fitScheduleLine(line) {
+  const width = line.clientWidth;
+  if (!width || Number(line.dataset.width) === width) return;
+  line.dataset.width = width;
+  const [textSpan, icon] = line.children;
+  const text = line.dataset.text;
+  textSpan.textContent = text;
+  icon.hidden = true;
+  if (!tallerThanItsBox(line)) return;
+  icon.hidden = false;
+  let fits = 0;
+  let tooLong = text.length;
+  while (tooLong - fits > 1) {
+    const middle = Math.floor((fits + tooLong) / 2);
+    textSpan.textContent = text.slice(0, middle).trimEnd();
+    if (tallerThanItsBox(line)) tooLong = middle;
+    else fits = middle;
+  }
+  textSpan.textContent = text.slice(0, fits).trimEnd();
+}
+const scheduleLines = new ResizeObserver(entries => entries.forEach(entry => fitScheduleLine(entry.target)));
+
+// The document icon at the end of a line that is too long, hidden until markLongLines shows it.
+function documentButton(title, label, onClick) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "icon-button prompt-button";
+  button.hidden = true;
+  button.innerHTML = DOCUMENT_ICON;
+  button.title = title;
+  button.setAttribute("aria-label", label);
+  button.addEventListener("click", onClick);
+  return button;
+}
+
+const taskPrompt = document.getElementById("task-prompt");
+
+function showTaskPrompt(task) {
+  document.getElementById("task-prompt-summary").textContent =
+    [task.context.project_id, task.agent, taskStartTime(task)].join(" · ");
+  document.getElementById("task-prompt-text").textContent = task.prompt || "(empty)";
+  taskPrompt.showModal();
+}
+
 function cell(text, className) {
   const td = document.createElement("td");
   td.textContent = text;
@@ -610,16 +703,14 @@ async function loadSchedules() {
     if (schedulesStatus.textContent.startsWith("Could not load")) schedulesStatus.textContent = "";
     const snapshot = JSON.stringify(schedules);
     if (snapshot === renderedSchedules) return;
+    scheduleLines.disconnect();
     const rows = schedules.slice().reverse().map(schedule => {
       const row = document.createElement("tr");
       const preview = schedule.context.requirement.trim().replace(/\s+/g, " ");
-      const review = document.createElement("button");
-      review.type = "button";
-      review.className = "secondary";
-      review.textContent = preview.length > 80 ? preview.slice(0, 77) + "…" : preview || "Review";
-      review.addEventListener("click", () => reviewSchedule(schedule));
+      const taskLine = scheduleLine(schedule, preview);
+      scheduleLines.observe(taskLine);
       const taskCell = document.createElement("td");
-      taskCell.append(review);
+      taskCell.append(taskLine);
       row.addEventListener("click", event => {
         if (!event.target.closest("button")) reviewSchedule(schedule);
       });
@@ -630,14 +721,13 @@ async function loadSchedules() {
       remove.addEventListener("click", () => deleteSchedule(schedule, remove));
       const actions = document.createElement("td");
       actions.append(remove);
-      row.append(cell(schedule.context.project_id), taskCell, cell(scheduleFrequency(schedule)),
-        cell(nextScheduleRun(schedule)), actions);
+      row.append(cell(schedule.context.project_id), taskCell, cell(schedule.cron_text || schedule.cron), actions);
       return row;
     });
     if (!rows.length) {
       const row = document.createElement("tr");
       const empty = cell("No schedules yet.");
-      empty.colSpan = 5;
+      empty.colSpan = 4;
       row.append(empty);
       rows.push(row);
     }
@@ -762,6 +852,7 @@ async function loadTasks() {
   try {
     const response = await apiFetch("/tasks");
     const tasks = await response.json();
+    promptLines.disconnect();
     tbody.replaceChildren();
     const hiddenCount = showAllTasks ? 0 : Math.max(tasks.length - FIRST_TASKS, 0);
     loadAllButton.hidden = hiddenCount === 0;
@@ -775,9 +866,7 @@ async function loadTasks() {
       const row = document.createElement("tr");
       row.className = "task-details";
       row.append(
-        cell(task.created_at ? new Date(task.created_at).toLocaleString("en-CA", {
-          timeZone: serverTimeZone, hourCycle: "h23",
-        }) : "—"),
+        cell(taskStartTime(task)),
         cell(task.context.project_id),
         cell(task.agent),
         statusCell(task),
@@ -787,11 +876,15 @@ async function loadTasks() {
       const promptCell = document.createElement("td");
       promptCell.colSpan = 5;
       promptCell.className = "prompt";
+      const promptLine = document.createElement("div");
+      promptLine.className = "prompt-line";
       const promptText = document.createElement("span");
       promptText.className = "prompt-text";
       promptText.textContent = task.prompt || "(empty)";
-      promptText.title = task.prompt || "(empty)";
-      promptCell.append(promptText);
+      promptLine.append(promptText, documentButton("Full prompt", "Full prompt of task " + task.id.slice(0, 8),
+        () => showTaskPrompt(task)));
+      promptCell.append(promptLine);
+      promptLines.observe(promptText);
       promptRow.append(promptCell);
       tbody.append(row, promptRow);
     }

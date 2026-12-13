@@ -6,6 +6,7 @@ from contextvars import ContextVar
 from datetime import datetime
 from pathlib import Path
 from time_settings import TIMEZONE
+from agents.runner.models import CACHE_READ_WEIGHTS, OUTPUT_WEIGHT
 from agents.storage.artifact_paths import user_artifacts_dir
 
 
@@ -22,6 +23,18 @@ TOP_UP_AMOUNT = 10000000
 # thread inherits it (asyncio.to_thread copies context variables), so each cost entry names its
 # task and the dashboard can show a task's tokens.
 current_task_id: ContextVar[str | None] = ContextVar("current_task_id", default=None)
+
+
+def input_based_total(usage_by_model: dict) -> int:
+    """The cost of one agent run in input tokens: what the balance subtracts. Each model's cached
+    input tokens (part of its input tokens) and its output tokens count at their price weights."""
+    total = 0
+    for model, usage in usage_by_model.items():
+        cache_reads = usage.get("input_token_details", {}).get("cache_read", 0)
+        cache_weight = CACHE_READ_WEIGHTS.get(model, 1)
+        total += (usage["input_tokens"] - cache_reads + cache_reads * cache_weight
+                  + usage["output_tokens"] * OUTPUT_WEIGHT)
+    return round(total)
 
 
 class CostManager:
@@ -57,8 +70,7 @@ class CostManager:
             "input_tokens": input_tokens,
             "output_tokens": output_tokens,
             "total_tokens": sum(usage["total_tokens"] for usage in usage_by_model.values()),
-            # Output tokens cost about 5 times as much as input tokens.
-            "input_based_total": input_tokens + output_tokens * 5,
+            "input_based_total": input_based_total(usage_by_model),
             "models": usage_by_model,
         }
         # A broken cost file must not fail the agent's work.

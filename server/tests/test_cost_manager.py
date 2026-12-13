@@ -44,6 +44,29 @@ class CostManagerTests(unittest.TestCase):
         self.assertEqual(cost["entry_logs"][0], {"existing": True})
         self.assertEqual(cost["metadata"], "keep")
 
+    def test_cached_input_tokens_count_at_the_model_cache_weight(self):
+        # A real developer run: 96% of its input tokens were cache reads.
+        usage = {"gpt-6-luna": {
+            "input_tokens": 2001039, "output_tokens": 15430, "total_tokens": 2016469,
+            "input_token_details": {"cache_creation": 86827, "cache_read": 1914110},
+        }}
+        manager = CostManager("alice", self.root)
+        manager.record_cost("developer", "completed", 1, usage)
+        # 86,929 uncached + 1,914,110 cached × 0.1 + 15,430 output × 5
+        self.assertEqual(manager.read_cost()["entry_logs"][0]["input_based_total"], 355490)
+        self.assertEqual(manager.get_current_balance(), INITIAL_BALANCE - 355490)
+
+    def test_claude_and_unknown_models_have_their_own_cache_weights(self):
+        details = {"input_token_details": {"cache_read": 1000}}
+        usage = {
+            "claude-opus-5-5": {"input_tokens": 1100, "output_tokens": 10, "total_tokens": 1110, **details},
+            "other-model": {"input_tokens": 1100, "output_tokens": 10, "total_tokens": 1110, **details},
+        }
+        manager = CostManager("alice", self.root)
+        manager.record_cost("developer", "completed", 1, usage)
+        # Claude: 100 + 1000 × 0.05 + 50. Another model: its cached tokens count in full, 1100 + 50.
+        self.assertEqual(manager.read_cost()["entry_logs"][0]["input_based_total"], 200 + 1150)
+
     def test_legacy_shared_file_is_untouched(self):
         shared = self.root / "cost_artifact.json"
         shared.write_text('{"current_balance": 123, "entry_logs": []}')
