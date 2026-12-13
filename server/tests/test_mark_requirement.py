@@ -17,8 +17,10 @@ class MarkRequirementTests(unittest.TestCase):
         context = TaskContext(user_id="alice", project_id="blog", requirement="Add a post",
                               working_dir="alice/projects/blog", type="github")
         runner = AgentRunner.__new__(AgentRunner)
+        # No API key needed: the model name is fixed here, as CI has no key.
         with patch.object(AgentRunner, "run") as run, \
-                patch.object(AgentRunner, "github_project", return_value={}):
+                patch.object(AgentRunner, "github_project", return_value={}), \
+                patch("agents.runner.agent_runner.agent_model_name", return_value="openai:test"):
             runner.run_assistant(context, "Add a post")
         self.assertEqual(run.call_args.args[4], "<requirement>\nAdd a post\n</requirement>")
 

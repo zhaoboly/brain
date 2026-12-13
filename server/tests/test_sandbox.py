@@ -169,8 +169,10 @@ class RealSandboxTests(unittest.TestCase):
             for address in server_addresses():
                 self.assertTrue(reach(shell, f"http://{address}:8000/health").endswith("blocked"))
             self.assertTrue(reach(shell, "http://host.docker.internal:8080/health").endswith("blocked"))
-            # DNS still works, and the agent cannot remove the rules.
-            self.assertNotIn("blocked", shell.execute("getent hosts host.docker.internal || echo blocked").output)
+            # DNS still works (the firewall opens the nameserver, usually a private address), and the
+            # agent cannot remove the rules. A public name: host.docker.internal exists only on
+            # Docker Desktop, not on Linux (CI).
+            self.assertNotIn("blocked", shell.execute("getent hosts github.com || echo blocked").output)
             self.assertIn("Permission denied", shell.execute("iptables -F 2>&1").output)
             sandbox.join_project_networks(project)
             self.assertEqual(reach(shell, "http://web:8000/"), "200")

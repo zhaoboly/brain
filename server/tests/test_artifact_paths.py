@@ -158,7 +158,9 @@ class ArtifactPathTests(unittest.IsolatedAsyncioTestCase):
         }
         runs = {}
         note = "The project folder is up to date with GitHub: branch main, commit abc1234 first."
+        # No API key needed: the model name is fixed here, as CI has no key.
         with patch("agents.runner.agent_runner.WORK_ROOT", self.root), \
+                patch("agents.runner.agent_runner.agent_model_name", return_value="openai:test"), \
                 patch("agents.runner.agent_runner.create_model"), \
                 patch("agents.runner.agent_runner.create_deep_agent", return_value=agent) as create, \
                 patch("agents.isolation.sandbox.Sandbox.start"), patch("agents.isolation.sandbox.Sandbox.stop"), \
