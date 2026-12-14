@@ -7,6 +7,7 @@ it, and commit it. You can run the result with one click, and schedule recurring
 
 Brain runs on your machine, with your API keys.
 
+
 ![The Brain dashboard: the token balance, the project and its settings, the requirement box, and the task list](docs/images/dashboard.png)
 
 ## How a task flows
