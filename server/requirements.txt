@@ -1,4 +1,4 @@
-fastapi==0.163.0
+fastapi==0.168.1
 uvicorn[standard]==0.54.0
 langchain==1.5.0
 langchain-openai==1.8.0
